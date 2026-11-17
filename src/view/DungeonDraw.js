@@ -7,9 +7,9 @@ class DungeonView {
         this.traversedConnections = new Set();
     }
 
-    draw(dungeon, geometry, player, playerView, walls) {
+    draw(dungeon, geometry, player, playerView, walls, enemies, enemyView) {
         if (!dungeon || !Array.isArray(dungeon.rooms) || dungeon.rooms.length < 2 ||
-            !Array.isArray(dungeon.connections) ||
+            !Array.isArray(enemies) || !enemyView || !Array.isArray(dungeon.connections) ||
             !geometry || !geometry.positions || !Array.isArray(geometry.tunnels) ||
             geometry.tunnels.length !== dungeon.connections.length ||
             !Number.isFinite(geometry.width) || geometry.width <= 0 ||
@@ -69,6 +69,9 @@ class DungeonView {
             this.drawRoom(room, geometry.positions[room.id], zoom);
         }
         this.drawWalls(walls);
+        for (const enemy of enemies) {
+        enemyView.draw(enemy);
+        }
         playerView.draw(player);
         pop();
 

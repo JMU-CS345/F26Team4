@@ -6,6 +6,8 @@ let dungeonLayout;
 let dungeonView;
 let dungeonGeometry;
 let seedInput;
+let enemies = [];
+let enemyView;
 
 function setupDungeon(seed = Date.now(), options = {}) {
   dungeonLayout = DungeonGenorator.generate({
@@ -114,15 +116,43 @@ function setupDungeon(seed = Date.now(), options = {}) {
 
   const startRoom = dungeonLayout.rooms[0];
   const startPosition = positions[startRoom.id];
+
   player = new Player(
-    mageType,
-    "Mage",
-    startPosition.x + startRoom.width / 2,
-    startPosition.y + startRoom.height / 2
-  );
-  playerController = new PlayerController(player);
-  playerView = new PlayerView();
-  dungeonView = new DungeonView();
+  mageType,
+  "Mage",
+  startPosition.x + startRoom.width / 2,
+  startPosition.y + startRoom.height / 2
+);
+
+playerController = new PlayerController(player);
+playerView = new PlayerView();
+enemyView = new EnemyView();
+dungeonView = new DungeonView();
+
+// Create enemies at the spawn points defined in each dungeon room.
+const enemyTypes = [
+  EnemiesClass.GOBLIN,
+  EnemiesClass.SKELETON,
+  EnemiesClass.EVILMAGE,
+  EnemiesClass.GHOST
+];
+let enemyIndex = 0;
+
+enemies = dungeonLayout.rooms.flatMap((room) => {
+  const roomPosition = positions[room.id];
+
+  return room.enemySpawnPoints.map((point) => {
+    const enemyType = enemyTypes[enemyIndex % enemyTypes.length];
+    enemyIndex += 1;
+
+    return new Enemy(
+      enemyType,
+      roomPosition.x + point.x,
+      roomPosition.y + point.y
+    );
+  });
+});
+
   seedInput.value(String(dungeonLayout.seed));
   seedInput.show();
 }
@@ -130,7 +160,15 @@ function setupDungeon(seed = Date.now(), options = {}) {
 function drawDungeon() {
   playerController.update(level);
   background(17, 23, 34);
-  dungeonView.draw(dungeonLayout, dungeonGeometry, player, playerView, dungeonGeometry.visibleWalls);
+  dungeonView.draw(
+    dungeonLayout,
+    dungeonGeometry,
+    player,
+    playerView,
+    dungeonGeometry.visibleWalls,
+    enemies,
+    enemyView
+  );
 
   push();
   noStroke();
