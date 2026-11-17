@@ -153,12 +153,17 @@ enemies = dungeonLayout.rooms.flatMap((room) => {
   });
 });
 
+  for (const enemy of enemies) {
+    enemy.speed = 0.5;
+  }
+
   seedInput.value(String(dungeonLayout.seed));
   seedInput.show();
 }
 
 function drawDungeon() {
   playerController.update(level);
+  updateEnemies();
   background(17, 23, 34);
   dungeonView.draw(
     dungeonLayout,
@@ -179,4 +184,19 @@ function drawDungeon() {
   textSize(16);
   text("Seed:", 16, 24);
   pop();
+}
+
+function updateEnemies() {
+  const detectionRange = 100;
+
+  for (const enemy of enemies) {
+    const dx = player.xpos - enemy.xpos;
+    const dy = player.ypos - enemy.ypos;
+    const distance = Math.hypot(dx, dy);
+    const stopDistance = enemy.radius + player.radius + 2;
+
+    if (distance < detectionRange && distance > stopDistance) {
+      enemy.move(dx, dy, level);
+    }
+  }
 }
