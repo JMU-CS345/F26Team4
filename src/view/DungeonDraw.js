@@ -34,14 +34,13 @@ const WALL_TILES = {
     right:          [
         { sx: 80, sy: 16 }, { sx: 80, sy: 32 }, { sx: 80, sy: 48 }
     ],
-    // These three sprites all face north. drawWalls rotates the selected one
-    // for joints on the east, south, and west sides.
+
     "tunnel-join": [
         { sx: 0, sy: 80 },
         { sx: 16, sy: 80 },
         { sx: 32, sy: 80 }
     ],
-    interior: [{ sx: 144, sy: 96 }]
+    interior: [{ sx: 48, sy: 80 }]
 };
 const tileSelectionCache = new WeakMap();
 
