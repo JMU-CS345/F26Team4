@@ -24,6 +24,7 @@ function getGameSize() {
 function windowResized() {
   const gameSize = getGameSize();
   resizeCanvas(gameSize.width, gameSize.height);
+    drawingContext.imageSmoothingEnabled = false;
   if (typeof layoutGameUI === "function") {
     layoutGameUI();
   }
@@ -43,8 +44,8 @@ function setupDungeon(seed = Date.now(), options = {}) {
   const positions = Object.fromEntries(dungeonLayout.rooms.map((room) => [
     room.id,
     {
-      x: room.gridPosition.x * DungeonRooms.gridCellSize,
-      y: room.gridPosition.y * DungeonRooms.gridCellSize
+      x: room.gridPosition.x * DungeonRooms.placementGridCellSize,
+      y: room.gridPosition.y * DungeonRooms.placementGridCellSize
     }
   ]));
   const tunnels = [];
@@ -116,19 +117,45 @@ function setupDungeon(seed = Date.now(), options = {}) {
     const toRoom = dungeonLayout.rooms.find((room) => room.id === connection.toRoomId);
     const tunnelWallThickness = Math.min(fromRoom.gridCellSize, toRoom.gridCellSize);
     const horizontal = tunnel.width > tunnel.height;
-    const tunnelWalls = horizontal
-    ? [
-        Object.assign(new Wall(tunnel.x, tunnel.y - tunnelWallThickness,
-          tunnel.width, tunnelWallThickness), { spriteSide: "top" }),
-        Object.assign(new Wall(tunnel.x, tunnel.y + tunnel.height,
-          tunnel.width, tunnelWallThickness), { spriteSide: "bottom" })
-      ]
-    : [
-        Object.assign(new Wall(tunnel.x - tunnelWallThickness, tunnel.y,
-          tunnelWallThickness, tunnel.height), { spriteSide: "left" }),
-        Object.assign(new Wall(tunnel.x + tunnel.width, tunnel.y,
-          tunnelWallThickness, tunnel.height), { spriteSide: "right" })
-      ];
+    const tunnelWalls = [];
+    const wallSegmentSize = DungeonRooms.gridCellSize;
+    if (horizontal) {
+      for (let offset = 0; offset < tunnel.width; offset += wallSegmentSize) {
+        const segmentWidth = Math.min(wallSegmentSize, tunnel.width - offset);
+        tunnelWalls.push(
+          Object.assign(new Wall(
+            tunnel.x + offset,
+            tunnel.y - tunnelWallThickness,
+            segmentWidth,
+            tunnelWallThickness
+          ), { spriteSide: "tunnel-top" }),
+          Object.assign(new Wall(
+            tunnel.x + offset,
+            tunnel.y + tunnel.height,
+            segmentWidth,
+            tunnelWallThickness
+          ), { spriteSide: "tunnel-bottom" })
+        );
+      }
+    } else {
+      for (let offset = 0; offset < tunnel.height; offset += wallSegmentSize) {
+        const segmentHeight = Math.min(wallSegmentSize, tunnel.height - offset);
+        tunnelWalls.push(
+          Object.assign(new Wall(
+            tunnel.x - tunnelWallThickness,
+            tunnel.y + offset,
+            tunnelWallThickness,
+            segmentHeight
+          ), { spriteSide: "tunnel-left" }),
+          Object.assign(new Wall(
+            tunnel.x + tunnel.width,
+            tunnel.y + offset,
+            tunnelWallThickness,
+            segmentHeight
+          ), { spriteSide: "tunnel-right" })
+        );
+      }
+    }
     worldWalls.push(...tunnelWalls);
     visibleWalls.push(...tunnelWalls);
   }
@@ -187,7 +214,7 @@ function setupDungeon(seed = Date.now(), options = {}) {
 function drawDungeon() {
   playerController.update(level);
   updateEnemies();
-  background(17, 23, 34);
+  background(37, 19, 26);
   dungeonView.draw(dungeonLayout, dungeonGeometry, player, playerView, dungeonGeometry.visibleWalls, enemies, enemyView);
 
   push();

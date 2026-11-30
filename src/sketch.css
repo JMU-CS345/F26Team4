@@ -18,7 +18,7 @@ body {
   height: min(100vh, 56.25vw);
   aspect-ratio: 16 / 9;
   overflow: hidden;
-  background: #111722;
+  background: #25131a;
 }
 
 canvas {

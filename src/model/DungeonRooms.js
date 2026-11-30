@@ -1,11 +1,14 @@
 const DUNGEON_ROOM_SIZE = 600;
 const ROOM_GRID_SIZE = 12;
 const ROOM_GRID_CELL_SIZE = DUNGEON_ROOM_SIZE / ROOM_GRID_SIZE;
+const DUNGEON_LAYOUT_GRID_CELL_SIZE = 10;
 const DUNGEON_ROOM_WALL_THICKNESS = ROOM_GRID_CELL_SIZE;
 const DungeonRoomSides = Object.freeze(["north", "east", "south", "west"]);
 
 const TunnelPreset = Object.freeze({
     width: 100,
+    // Two tunnel halves make a 150px connection, exactly three 50px wall
+    // segments, so the final segment never needs to be stretched.
     length: 75,
     alignment: "center"
 });
@@ -364,10 +367,44 @@ function parseRoomAscii(
             const x = gridX * cellSize;
             const y = gridY * cellSize;
             if (token === "O") {
-                const side = gridY === 0 ? "top"
-                    : gridY === gridHeight - 1 ? "bottom"
-                    : gridX === 0 ? "left"
-                    : gridX === gridWidth - 1 ? "right"
+                const atTop = gridY === 0;
+                const atBottom = gridY === gridHeight - 1;
+                const atLeft = gridX === 0;
+                const atRight = gridX === gridWidth - 1;
+                const hasActiveTunnelNeighbor = (neighborX, neighborY, expectedSide) => {
+                    if (neighborX < 0 || neighborX >= gridWidth ||
+                        neighborY < 0 || neighborY >= gridHeight) {
+                        return false;
+                    }
+                    const neighborSide = getTunnelSideAt(
+                        neighborX,
+                        neighborY,
+                        grid[neighborY][neighborX],
+                        gridWidth,
+                        gridHeight,
+                        cellSize
+                    );
+                    return neighborSide === expectedSide && tunnelSides.includes(neighborSide);
+                };
+                const tunnelJoinPosition = atTop &&
+                    hasActiveTunnelNeighbor(gridX + 1, gridY, "north") ? "top-left"
+                    : atTop && hasActiveTunnelNeighbor(gridX - 1, gridY, "north") ? "top-right"
+                    : atBottom && hasActiveTunnelNeighbor(gridX + 1, gridY, "south") ? "bottom-left"
+                    : atBottom && hasActiveTunnelNeighbor(gridX - 1, gridY, "south") ? "bottom-right"
+                    : atLeft && hasActiveTunnelNeighbor(gridX, gridY + 1, "west") ? "left-top"
+                    : atLeft && hasActiveTunnelNeighbor(gridX, gridY - 1, "west") ? "left-bottom"
+                    : atRight && hasActiveTunnelNeighbor(gridX, gridY + 1, "east") ? "right-top"
+                    : atRight && hasActiveTunnelNeighbor(gridX, gridY - 1, "east") ? "right-bottom"
+                    : null;
+                const side = atTop && atLeft ? "top-left"
+                    : atTop && atRight ? "top-right"
+                    : atBottom && atLeft ? "bottom-left"
+                    : atBottom && atRight ? "bottom-right"
+                    : tunnelJoinPosition ? `tunnel-join-${tunnelJoinPosition}`
+                    : atTop ? "top"
+                    : atBottom ? "bottom"
+                    : atLeft ? "left"
+                    : atRight ? "right"
                     : "interior";
 
                 walls.push({
@@ -573,6 +610,7 @@ const DungeonRooms = Object.freeze({
     wallThickness: DUNGEON_ROOM_WALL_THICKNESS,
     gridSize: ROOM_GRID_SIZE,
     gridCellSize: ROOM_GRID_CELL_SIZE,
+    placementGridCellSize: DUNGEON_LAYOUT_GRID_CELL_SIZE,
     sides: DungeonRoomSides,
     tunnelPreset: TunnelPreset,
     asciiLayouts: ROOM_ASCII_LAYOUTS,

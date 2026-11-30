@@ -16,6 +16,10 @@ function setup() {
     gameContainer = document.getElementById("game-container");
     const gameSize = getGameSize();
     createCanvas(gameSize.width, gameSize.height).parent(gameContainer);
+    // Dungeon sprites are pixel art. Keep 16px source tiles crisp when they
+    // are drawn into the larger room and tunnel cells.
+    noSmooth();
+    drawingContext.imageSmoothingEnabled = false;
     fill(0)
 
     seedInput = createInput("").parent(gameContainer);
