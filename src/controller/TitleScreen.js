@@ -14,10 +14,16 @@ let loadButton;
 let ButCount = 0;
 
 function setup() {
-    createCanvas(windowWidth, windowHeight);
+    gameContainer = document.getElementById("game-container");
+    const gameSize = getGameSize();
+    createCanvas(gameSize.width, gameSize.height).parent(gameContainer);
+    // Dungeon sprites are pixel art. Keep 16px source tiles crisp when they
+    // are drawn into the larger room and tunnel cells.
+    noSmooth();
+    drawingContext.imageSmoothingEnabled = false;
     fill(0)
 
-    seedInput = createInput("");
+    seedInput = createInput("").parent(gameContainer);
     seedInput.attribute("readonly", "");
     seedInput.attribute("aria-label", "Dungeon seed. Select to copy.");
     seedInput.position(60, 12);
@@ -33,7 +39,7 @@ function setup() {
     seedInput.hide();
 
     const menuButtonWidth = Math.min(180, width - 32);
-    startButton = createButton("START GAME");
+    startButton = createButton("START GAME").parent(gameContainer);
     startButton.size(menuButtonWidth, 40);
     startButton.position((width - menuButtonWidth) / 2, height * 0.58);
     startButton.style("background-color", color(52, 235, 113));
@@ -41,7 +47,7 @@ function setup() {
     startButton.style('border-radius', '8px');
     startButton.style('cursor', 'pointer');
 
-    generateDungeonButton = createButton("GENERATE DUNGEON");
+    generateDungeonButton = createButton("GENERATE DUNGEON").parent(gameContainer);
     generateDungeonButton.size(menuButtonWidth, 40);
     generateDungeonButton.position((width - menuButtonWidth) / 2, height * 0.68);
     generateDungeonButton.style("background-color", color(52, 180, 235));
@@ -49,7 +55,7 @@ function setup() {
     generateDungeonButton.style("border-radius", "8px");
     generateDungeonButton.style("cursor", "pointer");
 
-    seedEntryInput = createInput("");
+    seedEntryInput = createInput("").parent(gameContainer);
     seedEntryInput.attribute("aria-label", "Enter a dungeon seed");
     seedEntryInput.attribute("placeholder", "Enter seed");
     seedEntryInput.position((width - menuButtonWidth) / 2, height * 0.76);
@@ -59,7 +65,7 @@ function setup() {
         mageSelectError = "";
     });
 
-    generateSeedDungeonButton = createButton("GENERATE FROM SEED");
+    generateSeedDungeonButton = createButton("GENERATE FROM SEED").parent(gameContainer);
     generateSeedDungeonButton.size(menuButtonWidth, 40);
     generateSeedDungeonButton.position((width - menuButtonWidth) / 2, height * 0.83);
     generateSeedDungeonButton.style("background-color", color(180, 130, 235));
@@ -67,7 +73,7 @@ function setup() {
     generateSeedDungeonButton.style("border-radius", "8px");
     generateSeedDungeonButton.style("cursor", "pointer");
 
-    fireButton = createButton("Fire Mage");
+    fireButton = createButton("Fire Mage").parent(gameContainer);
     const mageButtonWidth = Math.min(100, (width - 32) / 3);
     const mageButtonGap = (width - mageButtonWidth * 3) / 4;
     fireButton.position(mageButtonGap, height / 2 + 75);
@@ -75,13 +81,13 @@ function setup() {
     fireButton.style('background-color', '#db2626');
     fireButton.style('border-radius', '12px');
 
-    iceButton = createButton("Ice Mage");
+    iceButton = createButton("Ice Mage").parent(gameContainer);
     iceButton.position(mageButtonGap * 2 + mageButtonWidth, height / 2 + 75);
     iceButton.size(mageButtonWidth, 25);
     iceButton.style('background-color', '#58f8fd');
     iceButton.style('border-radius', '12px');
 
-    mindButton = createButton("Mind Mage");
+    mindButton = createButton("Mind Mage").parent(gameContainer);
     mindButton.position(mageButtonGap * 3 + mageButtonWidth * 2, height / 2 + 75);
     mindButton.size(mageButtonWidth, 25);
     mindButton.style('background-color', '#af4c4c');
@@ -116,7 +122,7 @@ function setup() {
         loadButton.show();
     });
 
-    newButton = createButton("NEW GAME");
+    newButton = createButton("NEW GAME").parent(gameContainer);
     newButton.size(width / 6, height / 10);
     newButton.position(width / 2 - newButton.width / 2 - width / 5, height / 2 + 50);
     newButton.style("background-color", color(52, 235, 113));
@@ -138,7 +144,7 @@ function setup() {
         gameState = "mageSelect";
     });
 
-    loadButton = createButton("LOAD GAME");
+    loadButton = createButton("LOAD GAME").parent(gameContainer);
     loadButton.size(width / 6, height / 10);
     loadButton.position(width / 2 - loadButton.width / 2 + width / 5, height / 2 + 50);
     loadButton.style("background-color", color(92, 176, 255));
@@ -170,6 +176,36 @@ function setup() {
     generateDungeonButton.hide();
     generateSeedDungeonButton.hide();
     seedEntryInput.hide();
+}
+
+function layoutGameUI() {
+    if (!startButton) {
+        return;
+    }
+
+    const menuButtonWidth = Math.min(180, width - 32);
+    startButton.size(menuButtonWidth, 40);
+    startButton.position((width - menuButtonWidth) / 2, height * 0.58);
+    generateDungeonButton.size(menuButtonWidth, 40);
+    generateDungeonButton.position((width - menuButtonWidth) / 2, height * 0.68);
+    seedEntryInput.position((width - menuButtonWidth) / 2, height * 0.76);
+    seedEntryInput.size(menuButtonWidth, 34);
+    generateSeedDungeonButton.size(menuButtonWidth, 40);
+    generateSeedDungeonButton.position((width - menuButtonWidth) / 2, height * 0.83);
+
+    const mageButtonWidth = Math.min(100, (width - 32) / 3);
+    const mageButtonGap = (width - mageButtonWidth * 3) / 4;
+    fireButton.position(mageButtonGap, height / 2 + 75);
+    fireButton.size(mageButtonWidth, 25);
+    iceButton.position(mageButtonGap * 2 + mageButtonWidth, height / 2 + 75);
+    iceButton.size(mageButtonWidth, 25);
+    mindButton.position(mageButtonGap * 3 + mageButtonWidth * 2, height / 2 + 75);
+    mindButton.size(mageButtonWidth, 25);
+
+    newButton.size(width / 6, height / 10);
+    newButton.position(width / 2 - newButton.width / 2 - width / 5, height / 2 + 50);
+    loadButton.size(width / 6, height / 10);
+    loadButton.position(width / 2 - loadButton.width / 2 + width / 5, height / 2 + 50);
 }
 
 function draw() {

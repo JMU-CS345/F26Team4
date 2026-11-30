@@ -1,3 +1,18 @@
+const GAME_MOVEMENT_KEYS = new Set();
+
+if (typeof window !== "undefined") {
+  window.addEventListener("keydown", (event) => {
+    const key = event.key.toLowerCase();
+    if (["w", "a", "s", "d", "arrowup", "arrowleft", "arrowdown", "arrowright"].includes(key)) {
+      GAME_MOVEMENT_KEYS.add(key);
+    }
+  });
+  window.addEventListener("keyup", (event) => {
+    GAME_MOVEMENT_KEYS.delete(event.key.toLowerCase());
+  });
+  window.addEventListener("blur", () => GAME_MOVEMENT_KEYS.clear());
+}
+
 class PlayerController {
   constructor(player) {
     this.player = player;
@@ -13,6 +28,12 @@ class PlayerController {
     if (keyIsDown(83) || keyIsDown(DOWN_ARROW)) dy += 1; // S / down
     //if (keyIsDown(83) || keyIsDown(DOWN_ARROW)) this.player.health -=1; to test health and mana bar uncomment these.
     //if (keyIsDown(83) || keyIsDown(DOWN_ARROW)) this.player.mana -=1;
+    const held = (key, p5Code) => GAME_MOVEMENT_KEYS.has(key) || keyIsDown(p5Code);
+    if (held("a", 65) || held("arrowleft", LEFT_ARROW)) dx -= 1;
+    if (held("d", 68) || held("arrowright", RIGHT_ARROW)) dx += 1;
+    if (held("w", 87) || held("arrowup", UP_ARROW)) dy -= 1;
+    if (held("s", 83) || held("arrowdown", DOWN_ARROW)) dy += 1;
+
     this.player.move(dx, dy, level);
   }
 }
