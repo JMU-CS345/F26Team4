@@ -66,7 +66,7 @@ function setupDungeon(seed = Date.now(), options = {}) {
     const toPosition = positions[toRoom.id];
     const horizontal = connection.fromSide === "east" || connection.fromSide === "west";
     if (horizontal && fromTunnel.height !== toTunnel.height ||
-        !horizontal && fromTunnel.width !== toTunnel.width) {
+      !horizontal && fromTunnel.width !== toTunnel.width) {
       throw new RangeError("Connected room tunnel openings must have matching widths");
     }
 
@@ -177,12 +177,6 @@ function setupDungeon(seed = Date.now(), options = {}) {
     startPosition.x + startRoom.width / 2,
     startPosition.y + startRoom.height / 2
   );
-  playerController = new PlayerController(player);
-  playerView = new PlayerView();
-  enemyView = new EnemyView();
-  dungeonView = new DungeonView();
-
-  // Create enemies at the spawn points in the generated rooms.
   const enemyTypes = [
     EnemiesClass.GOBLIN,
     EnemiesClass.SKELETON,
@@ -209,7 +203,9 @@ function setupDungeon(seed = Date.now(), options = {}) {
   });
   seedInput.value(String(dungeonLayout.seed));
   seedInput.show();
+
 }
+
 
 function drawDungeon() {
   playerController.update(level);
@@ -226,7 +222,68 @@ function drawDungeon() {
   textSize(16);
   text("Seed:", 16, 24);
   pop();
+  OptionsButton.show()
+
+  fill(0, 0, 0);
+  textSize(15)
+  if (player.health >= 0) {
+    drawHealthBar(25, height - 30, 220, 22, player.health, player.maxHealth);
+    text("Health: " + player.health, 70, height - 20);
+  }
+  else {
+    drawHealthBar(25, height - 30, 220, 22, 0, player.maxHealth);
+    text("Health: 0", 70, height - 20);
+  }
+
+  if (player.mana >= 0) {
+    drawManaBar(250, height - 30, 220, 22, player.mana, player.maxMana);
+    text("Mana: " + player.mana, 290, height - 20);
+  }
+  else {
+    drawManaBar(250, height - 30, 220, 22, 0, player.maxMana);
+    text("Mana: 0", 290, height - 20);
+  }
 }
+
+/*function setupMovement() {
+  createCanvas(800, 600);
+
+  const walls = [
+    new Wall(200, 150, 300, 25),
+    new Wall(500, 300, 25, 180),
+    new Wall(150, 400, 200, 25)
+  ];
+
+  level = new Level(width, height, walls);
+  
+  wallView = new WallView();
+
+}*/
+
+/*function drawMainGame() {
+  OptionsButton.show()
+
+  fill(0, 0, 0);
+  textSize(15)
+  if (player.health >= 0) {
+    drawHealthBar(25, height - 30, 220, 22, player.health, player.maxHealth);
+    text("Health: " + player.health, 70, height - 20);
+  }
+  else {
+    drawHealthBar(25, height - 30, 220, 22, 0, player.maxHealth);
+    text("Health: 0", 70, height - 20);
+  }
+
+  if (player.mana >= 0) {
+    drawManaBar(250, height - 30, 220, 22, player.mana, player.maxMana);
+    text("Mana: " + player.mana, 290, height - 20);
+  }
+  else {
+    drawManaBar(250, height - 30, 220, 22, 0, player.maxMana);
+    text("Mana: 0", 290, height - 20);
+  }
+
+}*/
 
 function updateEnemies() {
   const detectionRange = 220;
@@ -242,3 +299,11 @@ function updateEnemies() {
     }
   }
 }
+
+
+/*for (const wall of level.walls) {
+  wallView.draw(wall);
+}*/
+
+
+

@@ -11,6 +11,7 @@ let mageSelectError = "";
 
 let newButton;
 let loadButton;
+let ButCount = 0;
 
 function setup() {
     gameContainer = document.getElementById("game-container");
@@ -43,7 +44,7 @@ function setup() {
     startButton.position((width - menuButtonWidth) / 2, height * 0.58);
     startButton.style("background-color", color(52, 235, 113));
     startButton.style("font-family", "Georgia")
-    startButton.style('border-radius', '8px'); 
+    startButton.style('border-radius', '8px');
     startButton.style('cursor', 'pointer');
 
     generateDungeonButton = createButton("GENERATE DUNGEON").parent(gameContainer);
@@ -92,9 +93,25 @@ function setup() {
     mindButton.style('background-color', '#af4c4c');
     mindButton.style('border-radius', '12px');
 
-    fireButton.mousePressed(() => { selectMage("fire") });
-    iceButton.mousePressed(() => { selectMage("ice") });
-    mindButton.mousePressed(() => { selectMage("mind") });
+    CreateOptionsButton()
+    // OptionsButton.mousePressed(() => {
+    //     gameState = "stats"
+
+    OptionsButton.mousePressed(() => {
+    if (gameState === "game") {
+        gameState = "stats";
+    }
+    else if (gameState === "stats") {
+        gameState = "game";
+    }
+    });
+
+
+
+
+    fireButton.mousePressed(() => { selectMage(MageClass.FIREMAGE) });
+    iceButton.mousePressed(() => { selectMage(MageClass.ICEMAGE) });
+    mindButton.mousePressed(() => { selectMage(MageClass.MINDMAGE) });
     fireButton.hide();
     iceButton.hide();
     mindButton.hide();
@@ -143,9 +160,9 @@ function setup() {
         gameState = "saveFiles";
     });
 
-    generateDungeonButton.mousePressed(() => {
+    /*generateDungeonButton.mousePressed(() => {
         selectMage(mageType || "fire");
-    });
+    });*/
 
     generateSeedDungeonButton.mousePressed(() => {
         const seed = seedEntryInput.value().trim();
@@ -153,7 +170,7 @@ function setup() {
             mageSelectError = "Enter a seed to generate a dungeon.";
             return;
         }
-        selectMage(mageType || "fire", seed);
+        //selectMage(mageType || "fire", seed);
     });
 
     generateDungeonButton.hide();
@@ -200,5 +217,7 @@ function draw() {
         drawMageSelect();
     } else if (gameState === "game") {
         drawDungeon();
+    } else if (gameState === "stats") {
+        drawOptionsMenu()
     }
 }
