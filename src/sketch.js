@@ -9,6 +9,25 @@ let seedInput;
 let enemies = [];
 let enemyView;
 let dungeonTileset;
+let gameContainer;
+
+const GAME_ASPECT_RATIO = 16 / 9;
+
+function getGameSize() {
+  const viewportAspectRatio = windowWidth / windowHeight;
+  if (viewportAspectRatio > GAME_ASPECT_RATIO) {
+    return { width: Math.floor(windowHeight * GAME_ASPECT_RATIO), height: windowHeight };
+  }
+  return { width: windowWidth, height: Math.floor(windowWidth / GAME_ASPECT_RATIO) };
+}
+
+function windowResized() {
+  const gameSize = getGameSize();
+  resizeCanvas(gameSize.width, gameSize.height);
+  if (typeof layoutGameUI === "function") {
+    layoutGameUI();
+  }
+}
 
 function preload() {
   dungeonTileset = loadImage("assets/Dungeon_Tileset.png");
@@ -83,12 +102,12 @@ function setupDungeon(seed = Date.now(), options = {}) {
 
   const worldWalls = dungeonLayout.rooms.flatMap((room) => {
     const position = positions[room.id];
-    return room.walls.map((wall) => new Wall(
+    return room.walls.map((wall) => Object.assign(new Wall(
       position.x + wall.xpos,
       position.y + wall.ypos,
       wall.width,
       wall.height
-    ));
+    ), { spriteSide: wall.spriteSide || "interior" }));
   });
   const visibleWalls = [...worldWalls];
   for (const [index, tunnel] of tunnels.entries()) {

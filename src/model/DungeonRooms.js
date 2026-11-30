@@ -341,12 +341,12 @@ function parseRoomAscii(
                     (tunnelMarkerCounts.get(tunnelSide) || 0) + 1
                 );
                 if (!tunnelSides.includes(tunnelSide)) {
-                    walls.push(new Wall(
+                    walls.push(Object.assign(new Wall(
                         gridX * cellSize,
                         gridY * cellSize,
                         cellSize,
                         cellSize
-                    ));
+                    ), { spriteSide: tunnelSide }));
                 }
                 continue;
             }
@@ -376,7 +376,10 @@ function parseRoomAscii(
                 });
             } else if (token === "o") {
                 if (wallSpawnRolls[optionalWallIndex]) {
-                    walls.push(new Wall(x, y, cellSize, cellSize));
+                    walls.push(Object.assign(
+                        new Wall(x, y, cellSize, cellSize),
+                        { spriteSide: "interior" }
+                    ));
                 }
                 optionalWallIndex += 1;
             } else if (token === "B") {

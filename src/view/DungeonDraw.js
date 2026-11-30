@@ -275,7 +275,13 @@ class DungeonView {
 
     drawWalls(walls) {
         for (const wall of walls) {
-            const tile = WALL_TILES[wall.spriteSide] || WALL_TILES.interior;
+            const side = {
+                north: "top",
+                south: "bottom",
+                west: "left",
+                east: "right"
+            }[wall.spriteSide] || wall.spriteSide;
+            const tile = WALL_TILES[side] || WALL_TILES.interior;
             image(dungeonTileset,
                 wall.xpos, wall.ypos, wall.width, wall.height,
                 tile.sx, tile.sy, 16, 16
