@@ -1,3 +1,87 @@
+const TILE_SIZE = 16;
+const TILE_OVERDRAW = 1;
+const WALL_OVERDRAW = 1;
+const FLOOR_TILES = [
+    { sx: 96, sy: 0 },
+    { sx: 112, sy: 0 },
+    { sx: 128, sy: 0 },
+    { sx: 144, sy: 0 },
+    { sx: 96, sy: 16 },
+    { sx: 112, sy: 16 },
+    { sx: 128, sy: 16 },
+    { sx: 144, sy: 16 },
+    { sx: 96, sy: 32 },
+    { sx: 112, sy: 32 },
+    { sx: 128, sy: 32 },
+    { sx: 144, sy: 32 }
+];
+const WALL_TILES = {
+    "top-left":     { sx: 0, sy: 0 },
+    "top-right":    { sx: 80, sy: 0 },
+    "bottom-left":  { sx: 0, sy: 64 },
+    "bottom-right": { sx: 80, sy: 64 },
+    top:            [
+        { sx: 16, sy: 0 }, { sx: 32, sy: 0 },
+        { sx: 48, sy: 0 }
+    ],
+    bottom:         [
+        { sx: 16, sy: 64 }, { sx: 32, sy: 64 },
+        { sx: 48, sy: 64 }
+    ],
+    left:           [
+        { sx: 0, sy: 16 }, { sx: 0, sy: 32 }, { sx: 0, sy: 48 }
+    ],
+    right:          [
+        { sx: 80, sy: 16 }, { sx: 80, sy: 32 }, { sx: 80, sy: 48 }
+    ],
+    // These three sprites all face north. drawWalls rotates the selected one
+    // for joints on the east, south, and west sides.
+    "tunnel-join": [
+        { sx: 0, sy: 80 },
+        { sx: 16, sy: 80 },
+        { sx: 32, sy: 80 }
+    ],
+    interior: [{ sx: 144, sy: 96 }]
+};
+const tileSelectionCache = new WeakMap();
+
+function tileCoordinateHash(tileX, tileY) {
+    let hash = Math.imul(tileX ^ 0x9e3779b9, 0x45d9f3b);
+    hash = Math.imul((hash ^ (hash >>> 16)) ^ tileY, 0x45d9f3b);
+    return (hash ^ (hash >>> 16)) >>> 0;
+}
+
+function chooseTile(tiles, x, y) {
+    if (!Array.isArray(tiles) || tiles.length < 2) {
+        return Array.isArray(tiles) ? tiles[0] : tiles;
+    }
+    const tileX = Math.floor(x / DungeonRooms.gridCellSize);
+    const tileY = Math.floor(y / DungeonRooms.gridCellSize);
+    let selections = tileSelectionCache.get(tiles);
+    if (!selections) {
+        selections = new Map();
+        tileSelectionCache.set(tiles, selections);
+    }
+    const key = `${tileX},${tileY}`;
+    if (selections.has(key)) {
+        return tiles[selections.get(key)];
+    }
+
+    const hash = tileCoordinateHash(tileX, tileY);
+    const leftVariant = selections.get(`${tileX - 1},${tileY}`);
+    const upperVariant = selections.get(`${tileX},${tileY - 1}`);
+    for (let offset = 0; offset < tiles.length; offset += 1) {
+        const variant = (hash + offset) % tiles.length;
+        if (variant !== leftVariant && variant !== upperVariant) {
+            selections.set(key, variant);
+            return tiles[variant];
+        }
+    }
+    const fallbackVariant = hash % tiles.length;
+    selections.set(key, fallbackVariant);
+    return tiles[fallbackVariant];
+}
+
 class DungeonView {
     constructor() {
         this.currentRoomId = null;
@@ -56,8 +140,7 @@ class DungeonView {
             this.cameraY += (targetY - this.cameraY) * 0.08;
         }
 
-        const zoom = 1.5;
-
+        const zoom = 2;
         push();
         translate(width / 2, height / 2);
         scale(zoom);
@@ -216,44 +299,135 @@ class DungeonView {
         return null;
     }
 
-    drawTunnel(tunnel) {
-        const { x, y, width: tunnelLength, height: tunnelWidth } = tunnel;
+    drawFloorArea(x, y, areaWidth, areaHeight) {
+    const cellSize = DungeonRooms.gridCellSize;
+    for (let tileY = 0; tileY < areaHeight; tileY += cellSize) {
+        for (let tileX = 0; tileX < areaWidth; tileX += cellSize) {
+            const drawWidth = Math.min(cellSize, areaWidth - tileX);
+            const drawHeight = Math.min(cellSize, areaHeight - tileY);
+            const floorTile = chooseTile(FLOOR_TILES, x + tileX, y + tileY);
+            image(
+                dungeonTileset,
+                x + tileX, y + tileY,
+                drawWidth + TILE_OVERDRAW,
+                drawHeight + TILE_OVERDRAW,
+                floorTile.sx, floorTile.sy, TILE_SIZE, TILE_SIZE
+            );
+        }
+    }
+}
 
-        noStroke();
-        fill(49, 62, 82);
-        rect(x, y, tunnelLength, tunnelWidth);
+    drawTunnel(tunnel) {
+        this.drawFloorArea(tunnel.x, tunnel.y, tunnel.width, tunnel.height);
     }
 
     drawRoom(room, position, zoom) {
-        const { x, y } = position;
+        this.drawFloorArea(position.x, position.y, room.width, room.height);
 
-        noStroke();
-        fill(49, 62, 82);
-        rect(x, y, room.width, room.height);
-
-        room.barrelSpawnPoints.forEach((point) => this.drawMarker(point, x, y, "barrel", zoom));
-        room.enemySpawnPoints.forEach((point) => this.drawMarker(point, x, y, "enemy", zoom));
-        room.specialSpawnPoints.forEach((point) => this.drawMarker(point, x, y, "special", zoom));
+        room.barrelSpawnPoints.forEach((point) =>
+            this.drawMarker(point, position.x, position.y, "barrel", zoom)
+        );
+        room.enemySpawnPoints.forEach((point) =>
+            this.drawMarker(point, position.x, position.y, "enemy", zoom)
+        );
+        room.specialSpawnPoints.forEach((point) =>
+            this.drawMarker(point, position.x, position.y, "special", zoom)
+        );
         if (room.chestSpawnPoint) {
-            this.drawMarker(room.chestSpawnPoint, x, y, "chest", zoom);
+            this.drawMarker(room.chestSpawnPoint, position.x, position.y, "chest", zoom);
         }
         if (room.minibossSpawnPoint) {
-            const minibossSize = room.gridCellSize / 1.5;
-            noStroke();
-            fill(239, 68, 68);
-            circle(
-                x + room.minibossSpawnPoint.x,
-                y + room.minibossSpawnPoint.y,
-                minibossSize
+            const size = room.gridCellSize / 1.5;
+            const interiorTile = chooseTile(
+                WALL_TILES.interior,
+                position.x + room.minibossSpawnPoint.x,
+                position.y + room.minibossSpawnPoint.y
+            );
+            image(
+                dungeonTileset,
+                position.x + room.minibossSpawnPoint.x - size / 2,
+                position.y + room.minibossSpawnPoint.y - size / 2,
+                size, size,
+                interiorTile.sx, interiorTile.sy, TILE_SIZE, TILE_SIZE
             );
         }
     }
 
     drawWalls(walls) {
-        noStroke();
-        fill(167, 181, 202);
-        for (const wall of walls) {
-            rect(wall.xpos, wall.ypos, wall.width, wall.height);
+        const orderedWalls = [...walls].sort((first, second) => {
+            const firstIsTunnelWall = /^tunnel-(top|bottom|left|right)$/.test(first.spriteSide);
+            const secondIsTunnelWall = /^tunnel-(top|bottom|left|right)$/.test(second.spriteSide);
+            const firstIsJoint = /^tunnel-join-/.test(first.spriteSide);
+            const secondIsJoint = /^tunnel-join-/.test(second.spriteSide);
+            const firstLayer = firstIsTunnelWall ? 0 : firstIsJoint ? 2 : 1;
+            const secondLayer = secondIsTunnelWall ? 0 : secondIsJoint ? 2 : 1;
+            return firstLayer - secondLayer;
+        });
+
+        for (const wall of orderedWalls) {
+            const jointMatch = /^tunnel-join-(top-left|top-right|bottom-left|bottom-right|left-top|left-bottom|right-top|right-bottom)$/.exec(wall.spriteSide);
+            const jointTransform = jointMatch ? {
+                // Both endpoints of a north-facing opening use normal top
+                // wall sprites; the sheet joint is not used there.
+                "top-right": { side: "top", flipX: false },
+                "top-left": { side: "top", flipX: false },
+                // The south-facing endpoints use the opposite horizontal
+                // orientation from the previous mapping.
+                "bottom-right": { side: "tunnel-join", flipX: false },
+                "bottom-left": { side: "tunnel-join", flipX: true },
+                // The upper end of a vertical opening is a normal top wall;
+                // its lower end uses the horizontally flipped joint.
+                "left-top": { side: "top", flipX: false },
+                "left-bottom": { side: "tunnel-join", flipX: true },
+                "right-top": { side: "top", flipX: false },
+                "right-bottom": { side: "tunnel-join", flipX: false }
+            }[jointMatch[1]] : null;
+            const side = {
+                north: "top",
+                south: "bottom",
+                west: "left",
+                east: "right",
+                "tunnel-top": "top",
+                "tunnel-bottom": "bottom",
+                "tunnel-left": "left",
+                "tunnel-right": "right"
+            }[wall.spriteSide] || wall.spriteSide;
+            const tile = chooseTile(
+                jointTransform ? WALL_TILES[jointTransform.side] : WALL_TILES[side] || WALL_TILES.interior,
+                wall.xpos,
+                wall.ypos
+            );
+            if (!jointTransform) {
+                image(
+                    dungeonTileset,
+                    wall.xpos - WALL_OVERDRAW,
+                    wall.ypos - WALL_OVERDRAW,
+                    wall.width + WALL_OVERDRAW * 2,
+                    wall.height + WALL_OVERDRAW * 2,
+                    tile.sx,
+                    tile.sy,
+                    TILE_SIZE,
+                    TILE_SIZE
+                );
+                continue;
+            }
+
+            push();
+            translate(wall.xpos + wall.width / 2, wall.ypos + wall.height / 2);
+            scale(jointTransform.flipX ? -1 : 1, 1);
+            imageMode(CENTER);
+            image(
+                dungeonTileset,
+                0,
+                0,
+                wall.width + WALL_OVERDRAW * 2,
+                wall.height + WALL_OVERDRAW * 2,
+                tile.sx,
+                tile.sy,
+                TILE_SIZE,
+                TILE_SIZE
+            );
+            pop();
         }
     }
 

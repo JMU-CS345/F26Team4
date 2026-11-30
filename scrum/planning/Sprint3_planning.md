@@ -60,7 +60,7 @@ I think this is a realistic goal because this sprint is longer than the other sp
 
 **Total points:** 41
 
-**Notes:** _Hopefully its not too much but I believe in us. We have extra time over break.
+**Notes:** _Hopefully its not too much but I believe in us. We have extra time over break. We also still need to talk to Mark to see exactly what he wants to work on in addition to finishing up player stats.
 
 ---
 
@@ -73,6 +73,7 @@ I think this is a realistic goal because this sprint is longer than the other sp
 - [Write Code to go to death report screen when player health hits 0 (1 hour) ]
 - [Write code to return to title screen (1 hour)]
 - [Create layout of the death report screen (0.5 hours) ]
+- [ Review and give feedback on the PRs (0.5 hours) ]
 
 ### Issue #20: *(Fighting Monsters)*
 
@@ -81,32 +82,49 @@ I think this is a realistic goal because this sprint is longer than the other sp
 - [Code to Freeze Movement (0.5 hours)]
 - [Code to Implement Turn based attacks (1 hours)]
 - [Delete Enemy after Victory (0.5 hour) ]
+- [ Review and give feedback on the PRs (0.5 hours) ]
 
 ### Issue #3: *(Health Bar)*
 
 - [Create visuals for health/mana bar (1 hour)]
 - [Write code for bar to update w health/mana variables (2 hours)]
+- [ Review and give feedback on the PRs (0.5 hours) ]
 
 ### Issue #18: *(Inventory)*
 
 - [Write Code to create the UI for an inventory menu (2 hours)]
 - [Write code to access an item in inventory  (2 hours)]
 - [Write code to move an item in inventory  (2 hours)]
+- [ Review and give feedback on the PRs (0.5 hours) ]
 
 ### Issue #52: *(Items)*
 
 - [Create unique items (2 hours)]
 - [Generate random names for weapons (1 hours)]
+- [ Review and give feedback on the PRs (0.5 hours) ]
 
 ### Issue #53: *(Player and Enemy Sprites)*
 
 - [Create art (2 hours)]
 - [Implement the art in the game (1 hours)]
+- [ Review and give feedback on the PRs (0.5 hours) ]
 
 ### Issue #54: *(Dungeon Environment Sprites)*
 
 - [Create art (2 hours)]
 - [Implement the art in the game (1 hours)]
+- [ Review and give feedback on the PRs (0.5 hours) ]
+
+### Issue #4: *(Player Loot)*
+
+- [ Code to drop loot from defeated enemies (2 hours)]
+- [ Code to take items from chests (1 hours)]
+- [ Review and give feedback on the PRs (0.5 hours) ]
+
+### Issue #19: *(Player stats)*
+
+- [Write Code to see HP, Mana, defense, and speed (3 hours)]
+- [ Review and give feedback on the PRs (0.5 hours) ]
 
 
 *(Repeat for each committed story.)*
@@ -117,11 +135,11 @@ I think this is a realistic goal because this sprint is longer than the other sp
 
 | Member | Stories owned | Points |
 |--------|---------------|--------|
-|  Devon |    health bar |   3    |
-|  Liam  |   Enemies     |   5    |
-|  Jack  | Dungeon generation| 8  |
-| Mark   |      Stats    |   5    |
-| Jonah  |  Save/load    |  5     |
+|  Devon |   Death Report Screen, Health Bar |   4    |
+|  Liam  |   Fighting Monsters, Player Loot     |   13    |
+|  Jack  |  Dungeon Environment Sprite, Player and Enemy Sprites | 10  |
+| Mark   |    Player Stats, Player Loot    |   6    |
+| Jonah  |   Inventory, Items    |  13     |
 
 *If the work is not balanced, explain why:*
 
