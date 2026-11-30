@@ -14,7 +14,7 @@ class DungeonView {
             geometry.tunnels.length !== dungeon.connections.length ||
             !Number.isFinite(geometry.width) || geometry.width <= 0 ||
             !Number.isFinite(geometry.height) || geometry.height <= 0 ||
-            !player || !playerView ||
+            !player || !playerView || !Array.isArray(enemies) || !enemyView ||
             !Array.isArray(walls)) {
             throw new RangeError("The dungeon view requires rooms, connections, positioned tunnels, valid dimensions, a player, and walls");
         }
@@ -68,6 +68,7 @@ class DungeonView {
         for (const room of dungeon.rooms) {
             this.drawRoom(room, geometry.positions[room.id], zoom);
         }
+        
         this.drawWalls(walls);
         for (const enemy of enemies) {
         enemyView.draw(enemy);

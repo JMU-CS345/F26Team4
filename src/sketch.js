@@ -118,40 +118,39 @@ function setupDungeon(seed = Date.now(), options = {}) {
   const startPosition = positions[startRoom.id];
 
   player = new Player(
-  mageType,
-  "Mage",
-  startPosition.x + startRoom.width / 2,
-  startPosition.y + startRoom.height / 2
-);
+    mageType,
+    "Mage",
+    startPosition.x + startRoom.width / 2,
+    startPosition.y + startRoom.height / 2
+  );
+  playerController = new PlayerController(player);
+  playerView = new PlayerView();
+  enemyView = new EnemyView();
+  dungeonView = new DungeonView();
 
-playerController = new PlayerController(player);
-playerView = new PlayerView();
-enemyView = new EnemyView();
-dungeonView = new DungeonView();
+  // Create enemies at the spawn points defined in each dungeon room.
+  const enemyTypes = [
+    EnemiesClass.GOBLIN,
+    EnemiesClass.SKELETON,
+    EnemiesClass.EVILMAGE,
+    EnemiesClass.GHOST
+  ];
+  let enemyIndex = 0;
 
-// Create enemies at the spawn points defined in each dungeon room.
-const enemyTypes = [
-  EnemiesClass.GOBLIN,
-  EnemiesClass.SKELETON,
-  EnemiesClass.EVILMAGE,
-  EnemiesClass.GHOST
-];
-let enemyIndex = 0;
+  enemies = dungeonLayout.rooms.flatMap((room) => {
+    const roomPosition = positions[room.id];
 
-enemies = dungeonLayout.rooms.flatMap((room) => {
-  const roomPosition = positions[room.id];
+    return room.enemySpawnPoints.map((point) => {
+      const enemyType = enemyTypes[enemyIndex % enemyTypes.length];
+      enemyIndex += 1;
 
-  return room.enemySpawnPoints.map((point) => {
-    const enemyType = enemyTypes[enemyIndex % enemyTypes.length];
-    enemyIndex += 1;
-
-    return new Enemy(
-      enemyType,
-      roomPosition.x + point.x,
-      roomPosition.y + point.y
-    );
+      return new Enemy(
+        enemyType,
+        roomPosition.x + point.x,
+        roomPosition.y + point.y
+      );
+    });
   });
-});
 
   for (const enemy of enemies) {
     enemy.speed = 0.5;
