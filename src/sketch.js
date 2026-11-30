@@ -8,6 +8,11 @@ let dungeonGeometry;
 let seedInput;
 let enemies = [];
 let enemyView;
+let dungeonTileset;
+
+function preload() {
+  dungeonTileset = loadImage("assets/Dungeon_Tileset.png");
+}
 
 function setupDungeon(seed = Date.now(), options = {}) {
   dungeonLayout = DungeonGenorator.generate({
@@ -93,13 +98,17 @@ function setupDungeon(seed = Date.now(), options = {}) {
     const tunnelWallThickness = Math.min(fromRoom.gridCellSize, toRoom.gridCellSize);
     const horizontal = tunnel.width > tunnel.height;
     const tunnelWalls = horizontal
-      ? [
-        new Wall(tunnel.x, tunnel.y - tunnelWallThickness, tunnel.width, tunnelWallThickness),
-        new Wall(tunnel.x, tunnel.y + tunnel.height, tunnel.width, tunnelWallThickness)
+    ? [
+        Object.assign(new Wall(tunnel.x, tunnel.y - tunnelWallThickness,
+          tunnel.width, tunnelWallThickness), { spriteSide: "top" }),
+        Object.assign(new Wall(tunnel.x, tunnel.y + tunnel.height,
+          tunnel.width, tunnelWallThickness), { spriteSide: "bottom" })
       ]
-      : [
-        new Wall(tunnel.x - tunnelWallThickness, tunnel.y, tunnelWallThickness, tunnel.height),
-        new Wall(tunnel.x + tunnel.width, tunnel.y, tunnelWallThickness, tunnel.height)
+    : [
+        Object.assign(new Wall(tunnel.x - tunnelWallThickness, tunnel.y,
+          tunnelWallThickness, tunnel.height), { spriteSide: "left" }),
+        Object.assign(new Wall(tunnel.x + tunnel.width, tunnel.y,
+          tunnelWallThickness, tunnel.height), { spriteSide: "right" })
       ];
     worldWalls.push(...tunnelWalls);
     visibleWalls.push(...tunnelWalls);

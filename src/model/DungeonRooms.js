@@ -364,7 +364,16 @@ function parseRoomAscii(
             const x = gridX * cellSize;
             const y = gridY * cellSize;
             if (token === "O") {
-                walls.push(new Wall(x, y, cellSize, cellSize));
+                const side = gridY === 0 ? "top"
+                    : gridY === gridHeight - 1 ? "bottom"
+                    : gridX === 0 ? "left"
+                    : gridX === gridWidth - 1 ? "right"
+                    : "interior";
+
+                walls.push({
+                    ...new Wall(x, y, cellSize, cellSize),
+                    spriteSide: side
+                });
             } else if (token === "o") {
                 if (wallSpawnRolls[optionalWallIndex]) {
                     walls.push(new Wall(x, y, cellSize, cellSize));

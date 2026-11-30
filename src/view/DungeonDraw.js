@@ -1,3 +1,13 @@
+const TILE_SIZE = 16;
+const FLOOR_TILE = { sx: 96, sy: 0 };
+const WALL_TILES = {
+    top:    { sx: 16, sy: 0},
+    bottom: { sx: 16, sy: 64},
+    left:   { sx: 0, sy: 0},
+    right:  { sx: 80, sy: 0},
+    interior: { sx: 144, sy: 96}
+};
+
 class DungeonView {
     constructor() {
         this.currentRoomId = null;
@@ -217,44 +227,59 @@ class DungeonView {
         return null;
     }
 
-    drawTunnel(tunnel) {
-        const { x, y, width: tunnelLength, height: tunnelWidth } = tunnel;
+    drawFloorArea(x, y, areaWidth, areaHeight) {
+    for (let tileY = 0; tileY < areaHeight; tileY += TILE_SIZE) {
+        for (let tileX = 0; tileX < areaWidth; tileX += TILE_SIZE) {
+            const drawWidth = Math.min(TILE_SIZE, areaWidth - tileX);
+            const drawHeight = Math.min(TILE_SIZE, areaHeight - tileY);
 
-        noStroke();
-        fill(49, 62, 82);
-        rect(x, y, tunnelLength, tunnelWidth);
+            image(
+                dungeonTileset,
+                x + tileX, y + tileY, drawWidth, drawHeight,
+                FLOOR_TILE.sx, FLOOR_TILE.sy, drawWidth, drawHeight
+            );
+        }
+    }
+}
+
+    drawTunnel(tunnel) {
+        this.drawFloorArea(tunnel.x, tunnel.y, tunnel.width, tunnel.height);
     }
 
     drawRoom(room, position, zoom) {
-        const { x, y } = position;
+        this.drawFloorArea(position.x, position.y, room.width, room.height);
 
-        noStroke();
-        fill(49, 62, 82);
-        rect(x, y, room.width, room.height);
-
-        room.barrelSpawnPoints.forEach((point) => this.drawMarker(point, x, y, "barrel", zoom));
-        room.enemySpawnPoints.forEach((point) => this.drawMarker(point, x, y, "enemy", zoom));
-        room.specialSpawnPoints.forEach((point) => this.drawMarker(point, x, y, "special", zoom));
+        room.barrelSpawnPoints.forEach((point) =>
+            this.drawMarker(point, position.x, position.y, "barrel", zoom)
+        );
+        room.enemySpawnPoints.forEach((point) =>
+            this.drawMarker(point, position.x, position.y, "enemy", zoom)
+        );
+        room.specialSpawnPoints.forEach((point) =>
+            this.drawMarker(point, position.x, position.y, "special", zoom)
+        );
         if (room.chestSpawnPoint) {
-            this.drawMarker(room.chestSpawnPoint, x, y, "chest", zoom);
+            this.drawMarker(room.chestSpawnPoint, position.x, position.y, "chest", zoom);
         }
         if (room.minibossSpawnPoint) {
-            const minibossSize = room.gridCellSize / 1.5;
-            noStroke();
-            fill(239, 68, 68);
-            circle(
-                x + room.minibossSpawnPoint.x,
-                y + room.minibossSpawnPoint.y,
-                minibossSize
+            const size = room.gridCellSize / 1.5;
+            image(
+                dungeonTileset,
+                position.x + room.minibossSpawnPoint.x - size / 2,
+                position.y + room.minibossSpawnPoint.y - size / 2,
+                size, size,
+                WALL_TILE.sx, WALL_TILE.sy, TILE_SIZE, TILE_SIZE
             );
         }
     }
 
     drawWalls(walls) {
-        noStroke();
-        fill(167, 181, 202);
         for (const wall of walls) {
-            rect(wall.xpos, wall.ypos, wall.width, wall.height);
+            const tile = WALL_TILES[wall.spriteSide] || WALL_TILES.interior;
+            image(dungeonTileset,
+                wall.xpos, wall.ypos, wall.width, wall.height,
+                tile.sx, tile.sy, 16, 16
+            );
         }
     }
 
