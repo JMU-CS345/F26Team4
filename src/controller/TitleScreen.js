@@ -217,7 +217,12 @@ function draw() {
         drawMageSelect();
     } else if (gameState === "game") {
         drawDungeon();
+        if (player.health === 0) {
+            gameState = "dead";
+        }
     } else if (gameState === "stats") {
-        drawOptionsMenu()
+        drawOptionsMenu();
+    } else if (gameState === "dead") {
+        drawDeathScreen();
     }
 }

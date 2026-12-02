@@ -26,7 +26,7 @@ function drawOptionsMenu() {
 }
 function CreateOptionsButton() {
     OptionsButton = createButton("Stats");
-    OptionsButton.position(475, height - 32);
+    OptionsButton.position(555, height - 32);
     OptionsButton.size(100, 25);
     OptionsButton.style('background-color', '#af4c4c');
     OptionsButton.style('border-radius', '12px');
