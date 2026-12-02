@@ -50,15 +50,17 @@ class Wall extends WorldObject {
     }
 }
 
-// class Chest extends WorldObject {
-//     constructor(x,y,collidable, interactable) {
-//         super({
-//             name : "Chest",
-//             xpos : x,
-//             ypos: y,
-//             collidable : true,
-//             interactable
-//         })
-//     }
-    
-// }
+class Chest extends WorldObject {
+    constructor(x, y, width = 40, height = 40,
+                collidable = true, interactable = true) {
+        super({
+            name: "Chest",
+            xpos: x,
+            ypos: y,
+            width,
+            height,
+            collidable,
+            interactable
+        });
+    }
+}

@@ -167,7 +167,27 @@ function setupDungeon(seed = Date.now(), options = {}) {
     positions[room.id].y + room.height
   ));
   dungeonGeometry = { positions, tunnels, visibleWalls, width, height };
-  level = new Level(width, height, worldWalls);
+
+  const worldChests = dungeonLayout.rooms.flatMap((room) => {
+    if (!room.chestSpawnPoint) {
+      return [];
+    }
+
+    const roomPosition = positions[room.id];
+    const chestWidth = 40;
+    const chestHeight = 40;
+    const point = room.chestSpawnPoint;
+
+    return [new Chest(
+      roomPosition.x + point.x - chestWidth / 2,
+      roomPosition.y + point.y - chestHeight / 2,
+      chestWidth,
+      chestHeight,
+      true,
+      true
+    )];
+  });
+  level = new Level(width, height, worldWalls, worldChests);
 
   const startRoom = dungeonLayout.rooms[0];
   const startPosition = positions[startRoom.id];

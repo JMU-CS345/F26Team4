@@ -1,8 +1,9 @@
 class Level {
-  constructor(width, height, walls = []) {
+  constructor(width, height, walls = [], worldObjects = []) {
     this.width = width;
     this.height = height;
     this.walls = walls;
+    this.worldObjects = worldObjects;
   }
 
   canOccupyCircle(x, y, radius) {
@@ -16,8 +17,8 @@ class Level {
       return false;
     }
 
-    return !this.walls.some((wall) =>
-      wall.collidesWithCircle(x, y, radius)
+    return ![...this.walls, ...this.worldObjects].some((object) =>
+      object.collidable && object.collidesWithCircle(x, y, radius)
     );
   }
 }
