@@ -114,6 +114,7 @@ function selectMage(type, seed = Date.now()) {
         gameState = "game";
         console.log("Selected:", mageType);
         saveButton();
+        inventoryButton();
     } catch (error) {
         console.error("Could not start the dungeon:", error);
         mageSelectError = `Could not generate dungeon: ${error.message}`;
