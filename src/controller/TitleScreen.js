@@ -8,6 +8,9 @@ let iceButton;
 let mindButton;
 let mageType;
 let mageSelectError = "";
+let startTime;
+let secs;
+let enemiesKilled = 0;
 
 let newButton;
 let loadButton;
@@ -22,6 +25,7 @@ function setup() {
     noSmooth();
     drawingContext.imageSmoothingEnabled = false;
     fill(0)
+    
 
     seedInput = createInput("").parent(gameContainer);
     seedInput.attribute("readonly", "");
@@ -98,12 +102,12 @@ function setup() {
     //     gameState = "stats"
 
     OptionsButton.mousePressed(() => {
-    if (gameState === "game") {
-        gameState = "stats";
-    }
-    else if (gameState === "stats") {
-        gameState = "game";
-    }
+        if (gameState === "game") {
+            gameState = "stats";
+        }
+        else if (gameState === "stats") {
+            gameState = "game";
+        }
     });
 
 
@@ -127,7 +131,7 @@ function setup() {
     newButton.position(width / 2 - newButton.width / 2 - width / 5, height / 2 + 50);
     newButton.style("background-color", color(52, 235, 113));
     newButton.style("font-family", "Georgia")
-    newButton.style('border-radius', '8px'); 
+    newButton.style('border-radius', '8px');
     newButton.style('cursor', 'pointer');
     newButton.hide();
 
@@ -149,7 +153,7 @@ function setup() {
     loadButton.position(width / 2 - loadButton.width / 2 + width / 5, height / 2 + 50);
     loadButton.style("background-color", color(92, 176, 255));
     loadButton.style("font-family", "Georgia")
-    loadButton.style('border-radius', '8px'); 
+    loadButton.style('border-radius', '8px');
     loadButton.style('cursor', 'pointer');
     loadButton.hide();
 
@@ -218,6 +222,7 @@ function draw() {
     } else if (gameState === "game") {
         drawDungeon();
         if (player.health === 0) {
+            secs = captureTime();
             gameState = "dead";
         }
     } else if (gameState === "stats") {
