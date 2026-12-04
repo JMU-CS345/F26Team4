@@ -109,6 +109,8 @@ function selectMage(type, seed = Date.now()) {
         fireButton.hide();
         iceButton.hide();
         mindButton.hide();
+        startTime = millis();
+        gameState = "game";
         console.log("Selected:", mageType);
         saveButton();
         inventoryButton();

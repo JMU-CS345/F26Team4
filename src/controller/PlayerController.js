@@ -34,8 +34,10 @@ class PlayerController {
     if (keyIsDown(68) || keyIsDown(RIGHT_ARROW)) dx += 1; // D / right
     if (keyIsDown(87) || keyIsDown(UP_ARROW)) dy -= 1; // W / up
     if (keyIsDown(83) || keyIsDown(DOWN_ARROW)) dy += 1; // S / down
-    //if (keyIsDown(83) || keyIsDown(DOWN_ARROW)) this.player.health -=1; to test health and mana bar uncomment these.
+
+    //if (keyIsDown(83) || keyIsDown(DOWN_ARROW)) this.player.health -=1; //to test health and mana bar uncomment these.
     //if (keyIsDown(83) || keyIsDown(DOWN_ARROW)) this.player.mana -=1;
+
     const held = (key, p5Code) => GAME_MOVEMENT_KEYS.has(key) || keyIsDown(p5Code);
     if (held("a", 65) || held("arrowleft", LEFT_ARROW)) dx -= 1;
     if (held("d", 68) || held("arrowright", RIGHT_ARROW)) dx += 1;
