@@ -103,7 +103,7 @@ function loadGame(file) {
 
     if (savedData !== null) {
         mageType = savedData.mageType;
-        inventory = savedData.inventory;
+        //inventory = savedData.inventory;
         selectMage(mageType, savedData.seed);
     } else {
         fireButton.show();
