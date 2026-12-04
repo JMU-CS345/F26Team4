@@ -10,6 +10,7 @@ let enemies = [];
 let enemyView;
 let dungeonTileset;
 let gameContainer;
+let combatController;
 
 const GAME_ASPECT_RATIO = 16 / 9;
 
@@ -180,6 +181,9 @@ function setupDungeon(seed = Date.now(), options = {}) {
   );
   playerController = new PlayerController(player);
   playerView = new PlayerView();
+  playerController = new PlayerController(player);
+  playerView = new PlayerView();
+  combatController = new CombatController();
   enemyView = new EnemyView();
   dungeonView = new DungeonView();
 
@@ -315,5 +319,25 @@ function updateEnemies() {
   wallView.draw(wall);
 }*/
 
+function keyPressed(event) {
+  if (gameState !== "game") {
+    return true;
+  }
 
+  const pressedKey = event ? event.key : key;
+  if (pressedKey !== " " && keyCode !== 32) {
+    return true;
+  }
+
+  // Ignore keyboard repeat so holding Space doesn't trigger repeated attacks.
+  if (event && event.repeat) {
+    return false;
+  }
+
+  combatController.playerAttack(player, enemies);
+  combatController.enemiesAttack(player, enemies);
+
+  // Prevent Space from scrolling the page.
+  return false;
+}
 
