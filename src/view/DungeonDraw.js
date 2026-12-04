@@ -115,9 +115,7 @@ class DungeonView {
         this.wallShapeGeometry = null;
     }
 
-    draw(dungeon, geometry, player, playerView, walls, enemies, enemyView, nearbyInteractable = null) {
-
-    draw(dungeon, geometry, player, playerView, walls, enemies, enemyView, arrows = []) {
+    draw(dungeon, geometry, player, playerView, walls, enemies, enemyView, arrows = [], nearbyInteractable = null) {
         if (!dungeon || !Array.isArray(dungeon.rooms) || dungeon.rooms.length < 2 ||
             !Array.isArray(enemies) || !enemyView || !Array.isArray(dungeon.connections) ||
             !geometry || !geometry.positions || !Array.isArray(geometry.tunnels) ||
