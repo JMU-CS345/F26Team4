@@ -63,6 +63,7 @@ function saveGame(file) {
     let gameData = {
         mageType: mageType,
         seed: dungeonLayout.seed,
+        inventory: inventory,
     }
 
     if (file === 0) {
@@ -94,6 +95,7 @@ function loadGame(file) {
 
     if (savedData !== null) {
         mageType = savedData.mageType;
+        //inventory = savedData.inventory;
         selectMage(mageType, savedData.seed);
     } else {
         fireButton.show();

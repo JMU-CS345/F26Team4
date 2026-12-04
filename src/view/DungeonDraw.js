@@ -117,14 +117,15 @@ class DungeonView {
 
     draw(dungeon, geometry, player, playerView, walls, enemies, enemyView, nearbyInteractable = null) {
 
+    draw(dungeon, geometry, player, playerView, walls, enemies, enemyView, arrows = []) {
         if (!dungeon || !Array.isArray(dungeon.rooms) || dungeon.rooms.length < 2 ||
-            !Array.isArray(dungeon.connections) ||
+            !Array.isArray(enemies) || !enemyView || !Array.isArray(dungeon.connections) ||
             !geometry || !geometry.positions || !Array.isArray(geometry.tunnels) ||
             geometry.tunnels.length !== dungeon.connections.length ||
             !Number.isFinite(geometry.width) || geometry.width <= 0 ||
             !Number.isFinite(geometry.height) || geometry.height <= 0 ||
             !player || !playerView || !Array.isArray(enemies) || !enemyView ||
-            !Array.isArray(walls)) {
+            !Array.isArray(walls) || !Array.isArray(arrows)) {
             throw new RangeError("The dungeon view requires rooms, connections, positioned tunnels, valid dimensions, a player, and walls");
         }
 
@@ -189,7 +190,10 @@ class DungeonView {
             this.drawBarrel(barrel);
         }
         for (const enemy of enemies) {
-        enemyView.draw(enemy);
+            enemyView.draw(enemy);
+        }
+        for (const arrow of arrows) {
+            enemyView.drawArrow(arrow);
         }
                 for (const cobweb of geometry.cobwebs || []) {
             this.drawCobweb(cobweb);
