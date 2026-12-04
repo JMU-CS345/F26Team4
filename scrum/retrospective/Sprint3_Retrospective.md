@@ -33,13 +33,13 @@
 
 *Use these to ground the discussion in evidence.*
 
-**Points committed / completed:** 41 / 36
+**Points committed / completed:** 41 / 26
 
 **PRs merged:** _13
 
 **CI runs failed / total:** _0 / 17_ *(In your repo's **Actions** tab, count the runs from this sprint's dates. Use the **Status** filter to find the failed ones.)*
 
-**Stories carried over:** _Player Loot
+**Stories carried over:** _Player Loot, Player/Enemy Sprites, Items
 
 ---
 
