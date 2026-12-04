@@ -18,6 +18,11 @@ let newButton;
 let loadButton;
 let ButCount = 0;
 let deathButton;
+let runtimeErrorMessage = "";
+
+window.addEventListener("error", (event) => {
+    runtimeErrorMessage = event.message || "Unknown JavaScript error";
+});
 
 function setup() {
     gameContainer = document.getElementById("game-container");
@@ -218,25 +223,45 @@ function layoutGameUI() {
 }
 
 function draw() {
-    textFont("Press Start 2P");
-    if (gameState === "title") {
-        drawTitleScreen();
-    } else if (gameState === "saveFiles") {
-        drawSaveFiles();
-    } else if (gameState === "mageSelect") {
-        drawMageSelect();
-    } else if (gameState === "game") {
-        drawDungeon();
-        if (player.health === 0) {
-            secs = captureTime();
-            gameState = "dead";
-        if (inventoryToggle) {
-            drawInventory();
-        }
-    } else if (gameState === "stats") {
-        drawOptionsMenu();
-    } else if (gameState === "dead") {
-        deathButton.show();
-        drawDeathScreen();
+    if (runtimeErrorMessage) {
+        drawRuntimeError(runtimeErrorMessage);
+        return;
     }
+
+    try {
+        textFont("Press Start 2P");
+        if (gameState === "title") {
+            drawTitleScreen();
+        } else if (gameState === "saveFiles") {
+            drawSaveFiles();
+        } else if (gameState === "mageSelect") {
+            drawMageSelect();
+        } else if (gameState === "game") {
+            drawDungeon();
+            if (player.health <= 0) {
+                secs = captureTime();
+                gameState = "dead";
+            } else if (inventoryToggle) {
+                drawInventory();
+            }
+        } else if (gameState === "stats") {
+            drawOptionsMenu();
+        } else if (gameState === "dead") {
+            deathButton.show();
+            drawDeathScreen();
+        }
+    } catch (error) {
+        console.error("Game draw failed:", error);
+        runtimeErrorMessage = error.stack || error.message || String(error);
+        drawRuntimeError(runtimeErrorMessage);
+    }
+}
+
+function drawRuntimeError(message) {
+    background(25, 12, 20);
+    noStroke();
+    fill(255, 220, 220);
+    textAlign(LEFT, TOP);
+    textSize(12);
+    text(`Game error:\n${message}`, 16, 16, width - 32, height - 32);
 }

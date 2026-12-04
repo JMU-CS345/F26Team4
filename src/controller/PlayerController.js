@@ -44,7 +44,9 @@ class PlayerController {
     if (held("w", 87) || held("arrowup", UP_ARROW)) dy -= 1;
     if (held("s", 83) || held("arrowdown", DOWN_ARROW)) dy += 1;
 
-    this.player.move(dx, dy, level, enemies);
+    // Enemies can follow the player into narrow tunnels. Keep them from
+    // blocking the only route between rooms; walls still stop the player.
+    this.player.move(dx, dy, level);
     this.nearbyInteractable = level.getNearbyInteractable(
       this.player.xpos,
       this.player.ypos,
