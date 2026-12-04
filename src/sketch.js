@@ -335,8 +335,11 @@ function keyPressed(event) {
   }
 
   combatController.playerAttack(player, enemies);
-  combatController.enemiesAttack(player, enemies);
-
+  setTimeout(() => {
+    if (gameState === "game") {
+      combatController.enemiesAttack(player, enemies);
+    }
+  }, 200);
   // Prevent Space from scrolling the page.
   return false;
 }
