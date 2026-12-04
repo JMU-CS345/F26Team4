@@ -24,23 +24,23 @@ class CombatController {
   }
 
   enemyAttack(player, enemies) {
-    const target = enemies
-      .filter((enemy) => enemy.isAlive)
-      .map((enemy) => ({
-        enemy,
-        distance: Math.hypot(
-          player.xpos - enemy.xpos,
-          player.ypos - enemy.ypos
-        )
-      }))
-      .filter((candidate) =>
-        candidate.distance <= player.radius + candidate.enemy.radius + 8
-      )
-      .sort((a, b) => a.distance - b.distance)[0];
+  let attacked = false;
 
-    if (!target) return null;
+  for (const enemy of enemies) {
+    if (!enemy.isAlive) continue;
 
-    target.enemy.attack(player);
-    return target.enemy;
+    const distance = Math.hypot(
+      player.xpos - enemy.xpos,
+      player.ypos - enemy.ypos
+    );
+    const attackRange = player.radius + enemy.radius + 8;
+
+    if (distance <= attackRange) {
+      enemy.attack(player);
+      attacked = true;
+    }
   }
+
+  return attacked;
+}
 }

@@ -313,6 +313,8 @@ function drawDungeon() {
 function updateEnemies() {
   if (player.health <= 0) return;
 
+  const enemiesInAttackRange = [];
+
   for (const enemy of enemies) {
     if (!enemy.isAlive) continue;
 
@@ -321,9 +323,11 @@ function updateEnemies() {
     let distance = Math.hypot(dx, dy);
     const attackRange = player.radius + enemy.radius + 8;
 
-    // Enemies keep pursuing within range, including during combat.
     if (distance < COMBAT_START_RANGE && distance > attackRange) {
-      const otherEntities = [player, ...enemies.filter((other) => other !== enemy)];
+      const otherEntities = [
+        player,
+        ...enemies.filter((other) => other !== enemy)
+      ];
       enemy.move(dx, dy, level, otherEntities);
 
       dx = player.xpos - enemy.xpos;
@@ -331,23 +335,31 @@ function updateEnemies() {
       distance = Math.hypot(dx, dy);
     }
 
-    // A nearby enemy can start combat by attacking first.
-    if (!combatActive && distance <= attackRange) {
-      enemy.attack(player);
-      combatActive = true;
-      playerTurn = true;
-      return;
+    if (distance <= attackRange) {
+      enemiesInAttackRange.push({ enemy, distance });
     }
   }
 
-  // End combat after the last enemy is defeated.
+  if (!combatActive && enemiesInAttackRange.length > 0) {
+  combatActive = true;
+
+  // Every enemy currently in melee range gets the opening attack.
+  for (const { enemy } of enemiesInAttackRange) {
+    if (enemy.isAlive) {
+      enemy.attack(player);
+    }
+  }
+
+  playerTurn = true;
+  return;
+}
+
   if (combatActive && enemies.every((enemy) => !enemy.isAlive)) {
     combatActive = false;
     playerTurn = false;
     enemyActionPending = false;
   }
 }
-
 
 /*for (const wall of level.walls) {
   wallView.draw(wall);
