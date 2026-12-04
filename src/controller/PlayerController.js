@@ -18,7 +18,7 @@ class PlayerController {
     this.player = player;
   }
 
-  update(level) {
+  update(level, enemies = []) {
     let dx = 0;
     let dy = 0;
 
@@ -34,6 +34,6 @@ class PlayerController {
     if (held("w", 87) || held("arrowup", UP_ARROW)) dy -= 1;
     if (held("s", 83) || held("arrowdown", DOWN_ARROW)) dy += 1;
 
-    this.player.move(dx, dy, level);
+    this.player.move(dx, dy, level, enemies);
   }
 }
