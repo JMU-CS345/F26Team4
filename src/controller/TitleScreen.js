@@ -185,7 +185,7 @@ function setup() {
     seedEntryInput.hide();
 
     deathButton = createButton("Main Menu");
-    deathButton.position((width / 5) * 4);
+    deathButton.position((width / 2) + 25);
     deathButton.size(150, 75);
     deathButton.style("background-color", color(92, 176, 255));
     deathButton.style("font-family", "Georgia")
