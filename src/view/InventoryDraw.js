@@ -41,6 +41,7 @@ function drawItemInfo(x, y) {
         desc = itemSelected.getDescription();
     }
 
+    fill(255, 255, 255);
     textAlign(LEFT, TOP);
     textSize(50);
     text(name, x, y)
