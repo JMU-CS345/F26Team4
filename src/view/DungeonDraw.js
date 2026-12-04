@@ -450,4 +450,5 @@ class DungeonView {
             circle(x, y, size);
         }
     }
+
 }

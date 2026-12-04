@@ -217,6 +217,9 @@ function draw() {
         drawMageSelect();
     } else if (gameState === "game") {
         drawDungeon();
+        if (inventoryToggle) {
+            drawInventory();
+        }
     } else if (gameState === "stats") {
         drawOptionsMenu()
     }
