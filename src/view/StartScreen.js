@@ -4,6 +4,7 @@ let titleAngle = 0;
 let titleRotate = true;
 
 function drawTitleScreen() {
+    background(27, 18, 37);
     for (let y = 0; y < height; y++) {
         n = map(y, 0, height, 0, 1);
         let newColor = lerpColor(color(161, 52, 235), color(225, 70, 255), n);
