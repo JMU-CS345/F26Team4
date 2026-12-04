@@ -1,3 +1,109 @@
+const TILE_SIZE = 16;
+const WALL_OVERDRAW = 1;
+const FLOOR_TILES = [
+    { sx: 96, sy: 0 },
+    { sx: 112, sy: 0 },
+    { sx: 128, sy: 0 },
+    { sx: 144, sy: 0 },
+    { sx: 96, sy: 16 },
+    { sx: 112, sy: 16 },
+    { sx: 128, sy: 16 },
+    { sx: 144, sy: 16 },
+    { sx: 96, sy: 32 },
+    { sx: 112, sy: 32 },
+    { sx: 128, sy: 32 },
+    { sx: 144, sy: 32 }
+];
+const WALL_TILES = {
+    "top-left":     { sx: 0, sy: 0 },
+    "top-right":    { sx: 80, sy: 0 },
+    "bottom-left":  { sx: 0, sy: 64 },
+    "bottom-right": { sx: 80, sy: 64 },
+    top:            [
+        { sx: 16, sy: 0 }, { sx: 32, sy: 0 },
+        { sx: 48, sy: 0 }
+    ],
+    bottom:         [
+        { sx: 16, sy: 64 }, { sx: 32, sy: 64 },
+        { sx: 48, sy: 64 }
+    ],
+    left:           [
+        { sx: 0, sy: 16 }, { sx: 0, sy: 32 }, { sx: 0, sy: 48 }
+    ],
+    right:          [
+        { sx: 80, sy: 16 }, { sx: 80, sy: 32 }, { sx: 80, sy: 48 }
+    ],
+
+    "tunnel-join": [
+        { sx: 0, sy: 80 },
+        { sx: 16, sy: 80 },
+        { sx: 32, sy: 80 }
+    ],
+    interior: [{ sx: 48, sy: 80 }]
+};
+
+const WALL_CASE_TILES = {
+    none:                 { sx: 128, sy: 112 },
+    top:                  { sx: 16, sy: 64 },
+    right:                { sx: 0, sy: 0 },
+    bottom:               { sx: 16, sy: 0 },
+    left:                 { sx: 80, sy: 0 },
+    "top-right":          { sx: 160, sy: 16, flipX: true },
+    "top-left":           { sx: 160, sy: 16 },
+    "right-bottom":       { sx: 16, sy: 0 },
+    "right-left":         { sx: 160, sy: 0 },
+    "bottom-left":        { sx: 16, sy: 0, flipX: true },
+    "top-right-left":     { sx: 192, sy: 0 },
+    "right-bottom-left":  { sx: 16, sy: 0, },
+    "diagonal-top-left":     { sx: 0, sy: 64, flipX: true },
+    "diagonal-top-right":    { sx: 0, sy: 64 },
+    "diagonal-bottom-right": { sx: 0, sy: 0 },
+    "diagonal-bottom-left":  { sx: 0, sy: 0, flipX: true },
+    "diagonal-both-top": { sx: 160, sy: 80 },
+    "diagonal-both-bottom": { sx: 176, sy: 0 },
+    "diagonal-tl-br": { sx: 160, sy: 96 },
+    "diagonal-tr-bl": { sx: 160, sy: 96, flipX: true },
+    "diagonal-all": { sx: 128, sy: 112 },
+};
+const tileSelectionCache = new WeakMap();
+
+function tileCoordinateHash(tileX, tileY) {
+    let hash = Math.imul(tileX ^ 0x9e3779b9, 0x45d9f3b);
+    hash = Math.imul((hash ^ (hash >>> 16)) ^ tileY, 0x45d9f3b);
+    return (hash ^ (hash >>> 16)) >>> 0;
+}
+
+function chooseTile(tiles, x, y) {
+    if (!Array.isArray(tiles) || tiles.length < 2) {
+        return Array.isArray(tiles) ? tiles[0] : tiles;
+    }
+    const tileX = Math.floor(x / DungeonRooms.gridCellSize);
+    const tileY = Math.floor(y / DungeonRooms.gridCellSize);
+    let selections = tileSelectionCache.get(tiles);
+    if (!selections) {
+        selections = new Map();
+        tileSelectionCache.set(tiles, selections);
+    }
+    const key = `${tileX},${tileY}`;
+    if (selections.has(key)) {
+        return tiles[selections.get(key)];
+    }
+
+    const hash = tileCoordinateHash(tileX, tileY);
+    const leftVariant = selections.get(`${tileX - 1},${tileY}`);
+    const upperVariant = selections.get(`${tileX},${tileY - 1}`);
+    for (let offset = 0; offset < tiles.length; offset += 1) {
+        const variant = (hash + offset) % tiles.length;
+        if (variant !== leftVariant && variant !== upperVariant) {
+            selections.set(key, variant);
+            return tiles[variant];
+        }
+    }
+    const fallbackVariant = hash % tiles.length;
+    selections.set(key, fallbackVariant);
+    return tiles[fallbackVariant];
+}
+
 class DungeonView {
     constructor() {
         this.currentRoomId = null;
@@ -5,19 +111,26 @@ class DungeonView {
         this.cameraY = null;
         this.exploredRoomIds = new Set();
         this.traversedConnections = new Set();
+        this.wallShapeWalls = null;
+        this.wallShapeGeometry = null;
     }
 
-    draw(dungeon, geometry, player, playerView, walls, enemies, enemyView) {
-
+    draw(dungeon, geometry, player, playerView, walls, enemies, enemyView, arrows = [], nearbyInteractable = null) {
         if (!dungeon || !Array.isArray(dungeon.rooms) || dungeon.rooms.length < 2 ||
-            !Array.isArray(dungeon.connections) ||
+            !Array.isArray(enemies) || !enemyView || !Array.isArray(dungeon.connections) ||
             !geometry || !geometry.positions || !Array.isArray(geometry.tunnels) ||
             geometry.tunnels.length !== dungeon.connections.length ||
             !Number.isFinite(geometry.width) || geometry.width <= 0 ||
             !Number.isFinite(geometry.height) || geometry.height <= 0 ||
             !player || !playerView || !Array.isArray(enemies) || !enemyView ||
-            !Array.isArray(walls)) {
+            !Array.isArray(walls) || !Array.isArray(arrows)) {
             throw new RangeError("The dungeon view requires rooms, connections, positioned tunnels, valid dimensions, a player, and walls");
+        }
+
+        if (this.wallShapeWalls !== walls || this.wallShapeGeometry !== geometry) {
+            this.assignWallShapes(walls, dungeon, geometry);
+            this.wallShapeWalls = walls;
+            this.wallShapeGeometry = geometry;
         }
 
         for (const room of dungeon.rooms) {
@@ -47,8 +160,12 @@ class DungeonView {
         const roomPosition = geometry.positions[cameraRoom.id];
         const roomCenterX = roomPosition.x + cameraRoom.width / 2;
         const roomCenterY = roomPosition.y + cameraRoom.height / 2;
+        const zoom = 1.75;
+        const aspectRatio = width / height;
+        const verticalFollowScale = 2.5;
         const targetX = roomCenterX + (player.xpos - roomCenterX) * 0.1;
-        const targetY = roomCenterY + (player.ypos - roomCenterY) * 0.1;
+        const targetY = roomCenterY +
+            (player.ypos - roomCenterY) * 0.1 * verticalFollowScale;
         if (this.cameraX === null || this.cameraY === null) {
             this.cameraX = targetX;
             this.cameraY = targetY;
@@ -56,8 +173,6 @@ class DungeonView {
             this.cameraX += (targetX - this.cameraX) * 0.08;
             this.cameraY += (targetY - this.cameraY) * 0.08;
         }
-
-        const zoom = 1.5;
 
         push();
         translate(width / 2, height / 2);
@@ -69,12 +184,39 @@ class DungeonView {
         for (const room of dungeon.rooms) {
             this.drawRoom(room, geometry.positions[room.id], zoom);
         }
-        
-        this.drawWalls(walls);
+        for (const barrel of geometry.barrels || []) {
+            this.drawBarrel(barrel);
+        }
         for (const enemy of enemies) {
-        enemyView.draw(enemy);
+            enemyView.draw(enemy);
+        }
+        for (const arrow of arrows) {
+            enemyView.drawArrow(arrow);
+        }
+                for (const cobweb of geometry.cobwebs || []) {
+            this.drawCobweb(cobweb);
         }
         playerView.draw(player);
+        for (const torch of geometry.torches || []) {
+            if (torch.side) {
+                this.drawTorch(torch);
+            }
+        }
+
+        this.drawWalls(walls, true);
+        this.drawWalls(walls);
+        for (const torch of geometry.torches || []) {
+            if (!torch.side) {
+                this.drawTorch(torch);
+            }
+        }
+        for (const chest of geometry.chests || []) {
+            this.drawChest(chest);
+        }
+        if (nearbyInteractable) {
+            this.drawInteractionPrompt(nearbyInteractable);
+        }
+
         pop();
 
         this.drawMinimap(dungeon, geometry, cameraRoom);
@@ -217,56 +359,177 @@ class DungeonView {
         return null;
     }
 
-    drawTunnel(tunnel) {
-        const { x, y, width: tunnelLength, height: tunnelWidth } = tunnel;
+    drawFloorArea(x, y, areaWidth, areaHeight) {
+    const cellSize = DungeonRooms.gridCellSize;
+    imageMode(CORNER);
+    for (let tileY = 0; tileY < areaHeight; tileY += cellSize) {
+        for (let tileX = 0; tileX < areaWidth; tileX += cellSize) {
+            const drawWidth = Math.min(cellSize, areaWidth - tileX);
+            const drawHeight = Math.min(cellSize, areaHeight - tileY);
+            const floorTile = chooseTile(FLOOR_TILES, x + tileX, y + tileY);
+            image(
+                dungeonTileset,
+                x + tileX, y + tileY,
+                drawWidth,
+                drawHeight,
+                floorTile.sx, floorTile.sy, TILE_SIZE, TILE_SIZE
+            );
+        }
+    }
+}
 
-        noStroke();
-        fill(49, 62, 82);
-        rect(x, y, tunnelLength, tunnelWidth);
+    drawTunnel(tunnel) {
+        this.drawFloorArea(tunnel.x, tunnel.y, tunnel.width, tunnel.height);
     }
 
     drawRoom(room, position, zoom) {
-        const { x, y } = position;
+        this.drawFloorArea(position.x, position.y, room.width, room.height);
 
-        noStroke();
-        fill(49, 62, 82);
-        rect(x, y, room.width, room.height);
-
-        room.barrelSpawnPoints.forEach((point) => this.drawMarker(point, x, y, "barrel", zoom));
-        room.enemySpawnPoints.forEach((point) => this.drawMarker(point, x, y, "enemy", zoom));
-        room.specialSpawnPoints.forEach((point) => this.drawMarker(point, x, y, "special", zoom));
-        if (room.chestSpawnPoint) {
-            this.drawMarker(room.chestSpawnPoint, x, y, "chest", zoom);
-        }
+        room.enemySpawnPoints.forEach((point) =>
+            this.drawMarker(point, position.x, position.y, "enemy", zoom)
+        );
+        room.specialSpawnPoints.forEach((point) =>
+            this.drawMarker(point, position.x, position.y, "special", zoom)
+        );
         if (room.minibossSpawnPoint) {
-            const minibossSize = room.gridCellSize / 1.5;
-            noStroke();
-            fill(239, 68, 68);
-            circle(
-                x + room.minibossSpawnPoint.x,
-                y + room.minibossSpawnPoint.y,
-                minibossSize
+            const size = room.gridCellSize / 1.5;
+            const interiorTile = chooseTile(
+                WALL_TILES.interior,
+                position.x + room.minibossSpawnPoint.x,
+                position.y + room.minibossSpawnPoint.y
+            );
+            image(
+                dungeonTileset,
+                position.x + room.minibossSpawnPoint.x - size / 2,
+                position.y + room.minibossSpawnPoint.y - size / 2,
+                size, size,
+                interiorTile.sx, interiorTile.sy, TILE_SIZE, TILE_SIZE
             );
         }
     }
 
-    drawWalls(walls) {
-        noStroke();
-        fill(167, 181, 202);
+    drawWalls(walls, background = false) {
+        walls = walls.filter((wall) => Boolean(wall.background) === background);
+        const orderedWalls = [...walls].sort((first, second) => {
+            const firstIsTunnelWall = /^tunnel-(top|bottom|left|right)$/.test(first.spriteSide);
+            const secondIsTunnelWall = /^tunnel-(top|bottom|left|right)$/.test(second.spriteSide);
+            const firstIsJoint = /^tunnel-join-/.test(first.spriteSide);
+            const secondIsJoint = /^tunnel-join-/.test(second.spriteSide);
+            const firstLayer = firstIsTunnelWall ? 0 : firstIsJoint ? 2 : 1;
+            const secondLayer = secondIsTunnelWall ? 0 : secondIsJoint ? 2 : 1;
+            return firstLayer - secondLayer;
+        });
+
+        for (const wall of orderedWalls) {
+            const tile = chooseTile(
+                [WALL_CASE_TILES[wall.wallShape] || WALL_CASE_TILES.none],
+                wall.xpos,
+                wall.ypos
+            );
+            push();
+            translate(wall.xpos + wall.width / 2, wall.ypos + wall.height / 2);
+            // The sketch uses angleMode(DEGREES), so sprite metadata is in degrees.
+            rotate(tile.rotation || 0);
+            scale(
+                tile.flipX ? -1 : 1,
+                1
+            );
+            imageMode(CENTER);
+            image(
+                dungeonTileset,
+                0,
+                0,
+                wall.width + WALL_OVERDRAW * 2,
+                wall.height + WALL_OVERDRAW * 2,
+                tile.sx,
+                tile.sy,
+                TILE_SIZE,
+                TILE_SIZE
+            );
+            pop();
+        }
+    }
+
+    assignWallShapes(walls, dungeon, geometry) {
+        const cellSize = DungeonRooms.gridCellSize;
+        const wallAt = (x, y) => walls.some((wall) =>
+            x >= wall.xpos && x < wall.xpos + wall.width &&
+            y >= wall.ypos && y < wall.ypos + wall.height
+        );
+        const floorAt = (x, y) => {
+            if (geometry.tunnels.some((tunnel) =>
+                x >= tunnel.x && x < tunnel.x + tunnel.width &&
+                y >= tunnel.y && y < tunnel.y + tunnel.height
+            )) {
+                return true;
+            }
+
+            return dungeon.rooms.some((room) => {
+                const position = geometry.positions[room.id];
+                return x >= position.x && x < position.x + room.width &&
+                    y >= position.y && y < position.y + room.height &&
+                    !wallAt(x, y);
+            });
+        };
+        const neighbors = [
+            [0, -1, "top"], [1, 0, "right"], [0, 1, "bottom"], [-1, 0, "left"]
+        ];
+        const diagonalNeighbors = [
+            [-1, -1, "top-left"], [1, -1, "top-right"],
+            [1, 1, "bottom-right"], [-1, 1, "bottom-left"]
+        ];
+
         for (const wall of walls) {
-            rect(wall.xpos, wall.ypos, wall.width, wall.height);
+            const centerX = wall.xpos + wall.width / 2;
+            const centerY = wall.ypos + wall.height / 2;
+            const openSides = neighbors
+                .filter(([dx, dy]) => floorAt(
+                    centerX + dx * cellSize,
+                    centerY + dy * cellSize
+                ))
+                .map(([, , side]) => side);
+            const openDiagonals = openSides.length === 0
+                ? diagonalNeighbors.filter(([dx, dy]) =>
+                    floorAt(centerX + dx * cellSize, centerY + dy * cellSize)
+                )
+                : [];
+            const diagonalShape = openDiagonals.length === 4
+                ? "diagonal-all"
+                : openDiagonals.length === 2 &&
+                openDiagonals[0][2] === "top-left" &&
+                openDiagonals[1][2] === "bottom-right"
+                ? "diagonal-tl-br"
+                : openDiagonals.length === 2 &&
+                    openDiagonals[0][2] === "top-right" &&
+                    openDiagonals[1][2] === "bottom-left"
+                    ? "diagonal-tr-bl"
+                    : openDiagonals.length === 2 &&
+                openDiagonals[0][2] === "top-left" &&
+                openDiagonals[1][2] === "top-right"
+                ? "diagonal-both-top"
+                : openDiagonals.length === 2 &&
+                    openDiagonals[0][2] === "bottom-right" &&
+                    openDiagonals[1][2] === "bottom-left"
+                    ? "diagonal-both-bottom"
+                    : openDiagonals.length > 0
+                        ? `diagonal-${openDiagonals.map(([, , side]) => side).join("-")}`
+                        : "none";
+            wall.wallShape = openSides.length > 0
+                ? openSides.join("-")
+                : diagonalShape;
         }
     }
 
     drawMarker(point, roomX, roomY, type, zoom) {
         const x = roomX + point.x;
         const y = roomY + point.y;
-        const size = Math.max(8, Math.min(16, 12 / zoom));
-        noStroke();
         if (type === "barrel") {
-            fill(213, 153, 85);
-            rect(x - size / 2, y - size / 2, size, size);
+            imageMode(CENTER);
+            const size = DungeonRooms.gridCellSize;
+            image(dungeonTileset, x, y, size, size, 0, 160, TILE_SIZE, TILE_SIZE);
         } else {
+            const size = Math.max(8, Math.min(16, 12 / zoom));
+            noStroke();
             const markerColor = type === "enemy"
                 ? color(251, 113, 133)
                 : type === "special"
@@ -275,5 +538,116 @@ class DungeonView {
             fill(markerColor);
             circle(x, y, size);
         }
+    }
+
+    drawBarrel(barrel) {
+        push();
+        translate(
+            barrel.spriteXpos + barrel.spriteSize / 2,
+            barrel.spriteYpos + barrel.spriteSize / 2
+        );
+        scale(barrel.spriteFlipX ? -1 : 1, 1);
+        imageMode(CENTER);
+        image(
+            dungeonTileset,
+            0,
+            0,
+            barrel.spriteSize,
+            barrel.spriteSize,
+            barrel.spriteX,
+            barrel.spriteY,
+            TILE_SIZE,
+            TILE_SIZE
+        );
+        pop();
+    }
+
+    drawChest(chest) {
+        push();
+        imageMode(CORNER);
+        image(
+            dungeonTileset,
+            chest.spriteXpos,
+            chest.spriteYpos,
+            chest.spriteSize,
+            chest.spriteSize,
+            chest.spriteX,
+            chest.spriteY,
+            TILE_SIZE,
+            TILE_SIZE
+        );
+        pop();
+    }
+
+    drawInteractionPrompt(object) {
+        const position = object.getInteractionPromptPosition
+            ? object.getInteractionPromptPosition()
+            : { x: object.xpos + object.width / 2, y: object.ypos - 10 };
+        push();
+        rectMode(CORNER);
+        stroke(252, 218, 114);
+        strokeWeight(1);
+        fill(22, 15, 28, 235);
+        rect(position.x - 8, position.y - 8, 16, 16);
+        noStroke();
+        fill(255, 244, 195);
+        textAlign(CENTER, CENTER);
+        textSize(6);
+        text("E", position.x, position.y + 0.5);
+        pop();
+    }
+
+    drawCobweb(cobweb) {
+        push();
+        translate(cobweb.x + cobweb.size / 2, cobweb.y + cobweb.size / 2);
+        scale(cobweb.flipX ? -1 : 1, 1);
+        imageMode(CENTER);
+        image(
+            dungeonTileset,
+            0,
+            0,
+            cobweb.size,
+            cobweb.size,
+            cobweb.sx,
+            cobweb.sy,
+            TILE_SIZE,
+            TILE_SIZE
+        );
+        pop();
+    }
+
+    drawTorch(torch) {
+        const frame = torch.unlit
+            ? 0
+            : Math.floor((millis() + torch.animationOffset) / 160) % 4;
+        const sourceX = torch.unlit ? 0 : 16 + frame * TILE_SIZE;
+        push();
+        translate(torch.x, torch.y);
+        scale(torch.flipX ? -1 : 1, 1);
+        if (!torch.unlit) {
+            const pulse = (Math.sin((millis() + torch.animationOffset) / 1400) + 1) / 2;
+            const glowX = torch.side ? -torch.size * 0.35 : 0;
+            const glowY = -6;
+            noStroke();
+            fill(255, 76, 24, 4 + pulse * 3);
+            circle(glowX, glowY, torch.size * (1.9 + pulse * 0.45));
+            fill(255, 112, 38, 7 + pulse * 4);
+            circle(glowX, glowY, torch.size * (1.3 + pulse * 0.3));
+            fill(255, 168, 70, 11 + pulse * 6);
+            circle(glowX, glowY, torch.size * (0.8 + pulse * 0.18));
+        }
+        imageMode(CENTER);
+        image(
+            dungeonTileset,
+            0,
+            0,
+            torch.size,
+            torch.size,
+            sourceX,
+            torch.side ? 192 : 176,
+            TILE_SIZE,
+            TILE_SIZE
+        );
+        pop();
     }
 }
