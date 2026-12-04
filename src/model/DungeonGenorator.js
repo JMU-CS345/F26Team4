@@ -160,26 +160,14 @@ function tryCreateDungeon(seed, roomTypes, templatesByType, random) {
     const usedTunnels = [];
     const roomSides = DungeonRooms.sides;
     const connectedSides = new Map();
-    const enemyRoomRotations = new Map();
 
     for (let index = 0; index < roomTypes.length; index += 1) {
         const type = roomTypes[index];
         const templates = templatesByType[type];
         const layout = templates[Math.floor(random() * templates.length)];
-        let rotation = 0;
-        if (type === "enemy") {
-            const usedRotations = enemyRoomRotations.get(layout.name) || new Set();
-            const availableRotations = [0, 1, 2, 3].filter((value) =>
-                !usedRotations.has(value)
-            );
-            rotation = availableRotations[
-                Math.floor(random() * availableRotations.length)
-            ];
-            usedRotations.add(rotation);
-            enemyRoomRotations.set(layout.name, usedRotations);
-        } else if (type === "chest" || type === "special") {
-            rotation = Math.floor(random() * 4);
-        }
+        const flip = random() < 0.5
+            ? random() < 0.5 ? "horizontal" : "vertical"
+            : null;
         const optionalBarrelCount = DungeonRooms.asciiLayouts[layout.name]
             .join("")
             .split("b").length - 1;
@@ -229,7 +217,7 @@ function tryCreateDungeon(seed, roomTypes, templatesByType, random) {
             gridX: 0,
             gridY: 0,
             tunnelSides: roomSides,
-            rotation,
+            flip,
             barrelSpawnRolls,
             enemySpawnRolls,
             wallSpawnRolls

@@ -29,12 +29,10 @@ function setup() {
     seedInput.position(60, 12);
     seedInput.size(145, 24);
     seedInput.style("box-sizing", "border-box");
-    seedInput.style("font-family", "monospace");
     seedInput.style("font-size", "14px");
     seedInput.style("color", "#ffffff");
     seedInput.style("background-color", "#111722");
     seedInput.style("border", "1px solid #718096");
-    seedInput.style("border-radius", "4px");
     seedInput.mousePressed(() => seedInput.elt.select());
     seedInput.hide();
 
@@ -51,8 +49,6 @@ function setup() {
     generateDungeonButton.size(menuButtonWidth, 40);
     generateDungeonButton.position((width - menuButtonWidth) / 2, height * 0.68);
     generateDungeonButton.style("background-color", color(52, 180, 235));
-    generateDungeonButton.style("font-family", "Georgia");
-    generateDungeonButton.style("border-radius", "8px");
     generateDungeonButton.style("cursor", "pointer");
 
     seedEntryInput = createInput("").parent(gameContainer);
@@ -69,29 +65,24 @@ function setup() {
     generateSeedDungeonButton.size(menuButtonWidth, 40);
     generateSeedDungeonButton.position((width - menuButtonWidth) / 2, height * 0.83);
     generateSeedDungeonButton.style("background-color", color(180, 130, 235));
-    generateSeedDungeonButton.style("font-family", "Georgia");
-    generateSeedDungeonButton.style("border-radius", "8px");
     generateSeedDungeonButton.style("cursor", "pointer");
 
     fireButton = createButton("Fire Mage").parent(gameContainer);
-    const mageButtonWidth = Math.min(100, (width - 32) / 3);
+    const mageButtonWidth = Math.min(180, (width - 32) / 3);
     const mageButtonGap = (width - mageButtonWidth * 3) / 4;
     fireButton.position(mageButtonGap, height / 2 + 75);
-    fireButton.size(mageButtonWidth, 25);
+    fireButton.size(mageButtonWidth, 44);
     fireButton.style('background-color', '#db2626');
-    fireButton.style('border-radius', '12px');
 
     iceButton = createButton("Ice Mage").parent(gameContainer);
     iceButton.position(mageButtonGap * 2 + mageButtonWidth, height / 2 + 75);
-    iceButton.size(mageButtonWidth, 25);
+    iceButton.size(mageButtonWidth, 44);
     iceButton.style('background-color', '#58f8fd');
-    iceButton.style('border-radius', '12px');
 
     mindButton = createButton("Mind Mage").parent(gameContainer);
     mindButton.position(mageButtonGap * 3 + mageButtonWidth * 2, height / 2 + 75);
-    mindButton.size(mageButtonWidth, 25);
+    mindButton.size(mageButtonWidth, 44);
     mindButton.style('background-color', '#af4c4c');
-    mindButton.style('border-radius', '12px');
 
     CreateOptionsButton()
     // OptionsButton.mousePressed(() => {
@@ -126,8 +117,6 @@ function setup() {
     newButton.size(width / 6, height / 10);
     newButton.position(width / 2 - newButton.width / 2 - width / 5, height / 2 + 50);
     newButton.style("background-color", color(52, 235, 113));
-    newButton.style("font-family", "Georgia")
-    newButton.style('border-radius', '8px'); 
     newButton.style('cursor', 'pointer');
     newButton.hide();
 
@@ -148,8 +137,6 @@ function setup() {
     loadButton.size(width / 6, height / 10);
     loadButton.position(width / 2 - loadButton.width / 2 + width / 5, height / 2 + 50);
     loadButton.style("background-color", color(92, 176, 255));
-    loadButton.style("font-family", "Georgia")
-    loadButton.style('border-radius', '8px'); 
     loadButton.style('cursor', 'pointer');
     loadButton.hide();
 
@@ -193,14 +180,14 @@ function layoutGameUI() {
     generateSeedDungeonButton.size(menuButtonWidth, 40);
     generateSeedDungeonButton.position((width - menuButtonWidth) / 2, height * 0.83);
 
-    const mageButtonWidth = Math.min(100, (width - 32) / 3);
+    const mageButtonWidth = Math.min(180, (width - 32) / 3);
     const mageButtonGap = (width - mageButtonWidth * 3) / 4;
     fireButton.position(mageButtonGap, height / 2 + 75);
-    fireButton.size(mageButtonWidth, 25);
+    fireButton.size(mageButtonWidth, 44);
     iceButton.position(mageButtonGap * 2 + mageButtonWidth, height / 2 + 75);
-    iceButton.size(mageButtonWidth, 25);
+    iceButton.size(mageButtonWidth, 44);
     mindButton.position(mageButtonGap * 3 + mageButtonWidth * 2, height / 2 + 75);
-    mindButton.size(mageButtonWidth, 25);
+    mindButton.size(mageButtonWidth, 44);
 
     newButton.size(width / 6, height / 10);
     newButton.position(width / 2 - newButton.width / 2 - width / 5, height / 2 + 50);
@@ -209,6 +196,7 @@ function layoutGameUI() {
 }
 
 function draw() {
+    textFont("Press Start 2P");
     if (gameState === "title") {
         drawTitleScreen();
     } else if (gameState === "saveFiles") {

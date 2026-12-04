@@ -5,6 +5,7 @@ function createDungeonRoomInstance({
     gridY,
     tunnelSides,
     rotation = 0,
+    flip = null,
     barrelSpawnRolls,
     enemySpawnRolls,
     wallSpawnRolls,
@@ -29,7 +30,7 @@ function createDungeonRoomInstance({
 
     const room = DungeonRooms.createRoom(
         layout, tunnelSides, rotation, barrelSpawnRolls, enemySpawnRolls,
-        wallSpawnRolls
+        wallSpawnRolls, flip
     );
     return {
         id,
@@ -41,6 +42,7 @@ function createDungeonRoomInstance({
         gridCellSize: room.gridCellSize,
         gridPosition: { x: gridX, y: gridY },
         rotation: room.rotation,
+        flip: room.flip,
         barrelSpawnRolls: room.barrelSpawnRolls,
         enemySpawnRolls: room.enemySpawnRolls,
         wallSpawnRolls: room.wallSpawnRolls,
