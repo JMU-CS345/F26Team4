@@ -94,8 +94,8 @@ class Entity {
         this.critChance = critChance;
     }
 
-    move(dx, dy, level) {
-        moveEntity(this, dx, dy, level, "xpos", "ypos");
+    move(dx, dy, level, otherEntities = []) {
+        moveEntity(this, dx, dy, level, "xpos", "ypos", otherEntities);
     }
 
     get isAlive() {

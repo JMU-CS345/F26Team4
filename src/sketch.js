@@ -14,6 +14,13 @@ let combatController;
 
 const GAME_ASPECT_RATIO = 16 / 9;
 
+let combatActive = false;
+let playerTurn = false;
+let enemyActionPending = false;
+
+const COMBAT_START_RANGE = 300;
+const ENEMY_TURN_DELAY = 200;
+
 function getGameSize() {
   const viewportAspectRatio = windowWidth / windowHeight;
   if (viewportAspectRatio > GAME_ASPECT_RATIO) {
@@ -211,6 +218,10 @@ function setupDungeon(seed = Date.now(), options = {}) {
     });
   });
 
+  combatActive = false;
+  playerTurn = false;
+  enemyActionPending = false;
+
   for (const enemy of enemies) {
     enemy.speed = 0.5;
   }
@@ -222,7 +233,7 @@ function setupDungeon(seed = Date.now(), options = {}) {
 
 
 function drawDungeon() {
-  playerController.update(level);
+  playerController.update(level, enemies);
   updateEnemies();
   background(37, 19, 26);
   dungeonView.draw(dungeonLayout, dungeonGeometry, player, playerView, dungeonGeometry.visibleWalls, enemies, enemyView);
@@ -300,17 +311,40 @@ function drawDungeon() {
 }*/
 
 function updateEnemies() {
-  const detectionRange = 100;
+  if (player.health <= 0) return;
 
   for (const enemy of enemies) {
-    const dx = player.xpos - enemy.xpos;
-    const dy = player.ypos - enemy.ypos;
-    const distance = Math.hypot(dx, dy);
-    const stopDistance = enemy.radius + player.radius + 2;
+    if (!enemy.isAlive) continue;
 
-    if (distance < detectionRange && distance > stopDistance) {
-      enemy.move(dx, dy, level);
+    let dx = player.xpos - enemy.xpos;
+    let dy = player.ypos - enemy.ypos;
+    let distance = Math.hypot(dx, dy);
+    const attackRange = player.radius + enemy.radius + 8;
+
+    // Enemies keep pursuing within range, including during combat.
+    if (distance < COMBAT_START_RANGE && distance > attackRange) {
+      const otherEntities = [player, ...enemies.filter((other) => other !== enemy)];
+      enemy.move(dx, dy, level, otherEntities);
+
+      dx = player.xpos - enemy.xpos;
+      dy = player.ypos - enemy.ypos;
+      distance = Math.hypot(dx, dy);
     }
+
+    // A nearby enemy can start combat by attacking first.
+    if (!combatActive && distance <= attackRange) {
+      enemy.attack(player);
+      combatActive = true;
+      playerTurn = true;
+      return;
+    }
+  }
+
+  // End combat after the last enemy is defeated.
+  if (combatActive && enemies.every((enemy) => !enemy.isAlive)) {
+    combatActive = false;
+    playerTurn = false;
+    enemyActionPending = false;
   }
 }
 
@@ -319,5 +353,53 @@ function updateEnemies() {
   wallView.draw(wall);
 }*/
 
+function keyPressed(event) {
+  if (gameState !== "game") return true;
 
+  const pressedKey = event ? event.key : key;
+  if (pressedKey !== " " && keyCode !== 32) return true;
 
+  // Ignore keyboard repeat so holding Space doesn't chain attacks.
+  if (event && event.repeat) return false;
+
+  // Only accept an attack during the player's turn.
+  if (enemyActionPending || (combatActive && !playerTurn)) {
+    return false;
+  }
+
+  const hit = combatController.playerAttack(player, enemies);
+  const enemyIsNearby = enemies.some((enemy) =>
+    enemy.isAlive &&
+    Math.hypot(player.xpos - enemy.xpos, player.ypos - enemy.ypos)
+      <= COMBAT_START_RANGE
+  );
+
+  // An out-of-range swing has no effect and won't start combat by itself.
+  if (!combatActive && !hit && !enemyIsNearby) {
+    return false;
+  }
+
+  combatActive = true;
+  playerTurn = false;
+  enemyActionPending = true;
+
+  // Give one enemy a turn after a brief pause.
+  setTimeout(() => {
+    if (gameState !== "game") {
+      enemyActionPending = false;
+      return;
+    }
+
+    combatController.enemyAttack(player, enemies);
+    enemyActionPending = false;
+
+    if (enemies.every((enemy) => !enemy.isAlive)) {
+      combatActive = false;
+      playerTurn = false;
+    } else {
+      playerTurn = true;
+    }
+  }, ENEMY_TURN_DELAY);
+
+  return false;
+}
