@@ -6,13 +6,13 @@
 
 ## 1. Meeting Details
 
-**Date:** _
+**Date:** _ 12/4/26
 
-**Facilitator:** _
+**Facilitator:** _ Liam
 
-**Attendees:** _
+**Attendees:** _ Liam, Jonah, Devon, Mark
 
-**Absent:** _
+**Absent:** _ Jack
 
 ---
 
@@ -22,8 +22,10 @@
 
 | Action item | Owner | Done? | Did it help? |
 |-------------|-------|-------|--------------|
-|             |       |       |              |
-|             |       |       |              |
+|Combat       | Liam  |   Yes |    YES       |
+|  Inventory  | Jonah |   Yes |    yes       |
+| Death Screen| Devon | Yes   |    yes       |
+| Sprites     | Jack  |mostly |    Yes       |
 
 ---
 
@@ -31,13 +33,13 @@
 
 *Use these to ground the discussion in evidence.*
 
-**Points committed / completed:** _ / _
+**Points committed / completed:** 41 / 36
 
-**PRs merged:** _
+**PRs merged:** _13
 
-**CI runs failed / total:** _ / _ *(In your repo's **Actions** tab, count the runs from this sprint's dates. Use the **Status** filter to find the failed ones.)*
+**CI runs failed / total:** _0 / 17_ *(In your repo's **Actions** tab, count the runs from this sprint's dates. Use the **Status** filter to find the failed ones.)*
 
-**Stories carried over:** _
+**Stories carried over:** _Player Loot
 
 ---
 
@@ -48,20 +50,19 @@
 *A concrete observation says what happened and backs it up with a specific PR, story, date, or number. Filling in section 3 isn't enough on its own: use its numbers in your observations where they help explain what happened.*
 
 ### What went well
-
--
--
--
+- There aren't huge bugs in the current version that we need to fix.
+- We only pushed back one issue from a huge point commitment.
+- Pull requests were accepted within the day
 
 ### What did not go well
 
--
--
--
+- Merging the different branches was procrastinated.
+- Loot wasn't finished and needed to be pushed back.
+- Player sprite wasn't finished.
 
 ### What puzzled us or what we want to try
 
--
+- N/A
 -
 
 ---
@@ -70,15 +71,15 @@
 
 *Pick the most important problem from above and ask "why?" until you reach something the team can change.*
 
-**Problem:** _
+**Problem:** _Merging was procrastinated and needed to be fixed.
+
+**Why?** _ We didn't communicate about combining features into merging branches sooner.
+
+**Why?** _ We didn't finish features until yesterday.
 
 **Why?** _
 
-**Why?** _
-
-**Why?** _
-
-**Root cause:** _
+**Root cause:** _ Finish features sooner so we can merge at least the day before presentation day.
 
 ---
 
@@ -88,9 +89,8 @@
 
 | Action item | Owner | How we will know it worked |
 |-------------|-------|----------------------------|
-|             |       |                            |
-|             |       |                            |
-|             |       |                            |
+|Merge sooner|Scrum master|Product is ready by presentation day|
+|Finish player sprite|Jack|Player looks like a mage|
 
 ---
 
@@ -98,20 +98,20 @@
 
 *Did this retrospective show that a rule in CONSTITUTION.md isn't working? If so, propose the change here and make it through a pull request. If not, explain why no change is needed. (Sprint 4: write "n/a")*
 
-**Proposed change:** *(or "none")*
+**Proposed change:** *(or "none")* none
 
-**Pull request:** *(link, or "none")*
+**Pull request:** *(link, or "none")* none
 
 **If no change is needed, why not?** *(Explain why the current rules are working, citing something from this sprint.)*
-
+Nothing in the constitution failed, and our philosophy for point commitments is still working decently.
 ---
 
 ## 8. Checklist
 
-- [ ] Every member contributed observations
-- [ ] Last sprint's action items reviewed
-- [ ] A root cause identified
-- [ ] Action items have owners and success measures (Sprint 4: n/a)
-- [ ] Action items added to the board or next planning report (Sprint 4: n/a)
-- [ ] Constitution change proposed through a pull request, or the reason none is needed explained (Sprint 4: n/a)
-- [ ] Report committed to `scrum/retrospective/` via pull request by 11:59 p.m. on the day of the retrospective
+- [x] Every member contributed observations
+- [x] Last sprint's action items reviewed
+- [x] A root cause identified
+- [x] Action items have owners and success measures (Sprint 4: n/a)
+- [x] Action items added to the board or next planning report (Sprint 4: n/a)
+- [x] Constitution change proposed through a pull request, or the reason none is needed explained (Sprint 4: n/a)
+- [x] Report committed to `scrum/retrospective/` via pull request by 11:59 p.m. on the day of the retrospective
