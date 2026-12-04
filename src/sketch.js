@@ -319,28 +319,5 @@ function updateEnemies() {
   wallView.draw(wall);
 }*/
 
-function keyPressed(event) {
-  if (gameState !== "game") {
-    return true;
-  }
 
-  const pressedKey = event ? event.key : key;
-  if (pressedKey !== " " && keyCode !== 32) {
-    return true;
-  }
-
-  // Ignore keyboard repeat so holding Space doesn't trigger repeated attacks.
-  if (event && event.repeat) {
-    return false;
-  }
-
-  combatController.playerAttack(player, enemies);
-  setTimeout(() => {
-    if (gameState === "game") {
-      combatController.enemiesAttack(player, enemies);
-    }
-  }, 200);
-  // Prevent Space from scrolling the page.
-  return false;
-}
 
