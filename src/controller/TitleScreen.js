@@ -9,12 +9,15 @@ let mindButton;
 let mageType;
 let mageSelectError = "";
 let startTime;
+
 let secs;
 let enemiesKilled = 0;
+let floorsCleared = 0;
 
 let newButton;
 let loadButton;
 let ButCount = 0;
+let deathButton;
 
 function setup() {
     gameContainer = document.getElementById("game-container");
@@ -25,7 +28,7 @@ function setup() {
     noSmooth();
     drawingContext.imageSmoothingEnabled = false;
     fill(0)
-    
+
 
     seedInput = createInput("").parent(gameContainer);
     seedInput.attribute("readonly", "");
@@ -180,6 +183,21 @@ function setup() {
     generateDungeonButton.hide();
     generateSeedDungeonButton.hide();
     seedEntryInput.hide();
+
+    deathButton = createButton("Main Menu");
+    deathButton.position((width / 5) * 4);
+    deathButton.size(150, 75);
+    deathButton.style("background-color", color(92, 176, 255));
+    deathButton.style("font-family", "Georgia")
+    deathButton.style('border-radius', '8px');
+    deathButton.style('cursor', 'pointer');
+    deathButton.mousePressed(() => {
+        deathButton.hide();
+        setup();
+        gameState = "title";
+    });
+    deathButton.hide();
+
 }
 
 function layoutGameUI() {
@@ -228,6 +246,7 @@ function draw() {
     } else if (gameState === "stats") {
         drawOptionsMenu();
     } else if (gameState === "dead") {
+        deathButton.show();
         drawDeathScreen();
     }
 }

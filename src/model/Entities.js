@@ -125,6 +125,7 @@ class Player extends Entity {
         }
 
         super({ name, ...stats, xpos, ypos });
+        this.gold = 0;
         this.mageClass = mageClass;
     }
 }
