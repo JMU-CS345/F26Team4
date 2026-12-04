@@ -420,8 +420,8 @@ function tryCreateDungeon(seed, roomTypes, templatesByType, random) {
         const placedRoom = DungeonLayout.createRoomInstance({
             id,
             layout,
-            gridX: placement.candidatePosition.x / DungeonRooms.gridCellSize,
-            gridY: placement.candidatePosition.y / DungeonRooms.gridCellSize,
+            gridX: placement.candidatePosition.x / DungeonRooms.placementGridCellSize,
+            gridY: placement.candidatePosition.y / DungeonRooms.placementGridCellSize,
             tunnelSides: roomSides,
             rotation: candidateRoom.rotation,
             barrelSpawnRolls: candidateRoom.barrelSpawnRolls,
@@ -445,8 +445,8 @@ function tryCreateDungeon(seed, roomTypes, templatesByType, random) {
         return DungeonLayout.createRoomInstance({
             id: room.id,
             layout,
-            gridX: (positions[index].x - minX) / DungeonRooms.gridCellSize,
-            gridY: (positions[index].y - minY) / DungeonRooms.gridCellSize,
+            gridX: (positions[index].x - minX) / DungeonRooms.placementGridCellSize,
+            gridY: (positions[index].y - minY) / DungeonRooms.placementGridCellSize,
             rotation: room.rotation,
             tunnelSides: [...connectedSides.get(room.id)],
             barrelSpawnRolls: room.barrelSpawnRolls,

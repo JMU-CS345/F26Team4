@@ -4,8 +4,30 @@ html, body {
   margin: 0;
   padding: 0;
   overflow: hidden;
-  background: #111722;
+  background: #000;
 }
+
+body {
+  display: grid;
+  place-items: center;
+}
+
+#game-container {
+  position: relative;
+  width: min(100vw, 177.7777778vh);
+  height: min(100vh, 56.25vw);
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: #25131a;
+}
+
 canvas {
   display: block;
+  width: 100%;
+  height: 100%;
+}
+
+#game-container > button,
+#game-container > input {
+  position: absolute;
 }
