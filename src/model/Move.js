@@ -1,8 +1,5 @@
 function setPos(entity, x, y, level, xKey = "x", yKey = "y") {
-    if (!level.canOccupyCircle(x, y, entity.radius, entity)) {
-        throw new RangeError("Entity cannot occupy the requested position");
-    }
-  if (!level.canOccupyCircle(x, y, entity.radius)) {
+  if (!level.canOccupyCircle(x, y, entity.radius, entity)) {
     throw new RangeError("Entity cannot occupy the requested position");
   }
 
@@ -25,18 +22,8 @@ function moveEntity(
   dx /= distance;
   dy /= distance;
 
-    const nextX = entity[xKey] + dx * entity.speed;
-    if (level.canOccupyCircle(nextX, entity[yKey], entity.radius, entity)) {
-        entity[xKey] = nextX;
-    }
-
-    const nextY = entity[yKey] + dy * entity.speed;
-    if (level.canOccupyCircle(entity[xKey], nextY, entity.radius, entity)) {
-        entity[yKey] = nextY;
-    }
-}
-  function canMoveTo(x, y) {
-    if (!level.canOccupyCircle(x, y, entity.radius)) {
+  const canMoveTo = (x, y) => {
+    if (!level.canOccupyCircle(x, y, entity.radius, entity)) {
       return false;
     }
 
@@ -46,7 +33,7 @@ function moveEntity(
       const minDistance = entity.radius + other.radius;
       return Math.hypot(x - other[xKey], y - other[yKey]) < minDistance;
     });
-  }
+  };
 
   const nextX = entity[xKey] + dx * entity.speed;
   if (canMoveTo(nextX, entity[yKey])) {
