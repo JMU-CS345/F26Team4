@@ -14,21 +14,27 @@ const EnemiesClass = Object.freeze({
 const MAGE_CLASS_STATS = Object.freeze({
     [MageClass.FIREMAGE]: Object.freeze({
         health: 100,
-        mana: 200,
+        maxHealth: 100,
+        mana: 100,
+        maxMana: 100,
         attackPower: 100,
         spellPower: 15
     }),
     [MageClass.ICEMAGE]: Object.freeze({
         health: 140,
-        mana: 250,
+        maxHealth: 140,
+        mana: 150,
+        maxMana: 150,
         attackPower: 80,
         spellPower: 10
     }),
     [MageClass.MINDMAGE]: Object.freeze({
         health: 80,
-        mana: 200,
-        attackPower: 90,
-        spellPower: 20
+        maxHealth: 80,
+        mana: 120,
+        maxMana: 120,
+        attackPower: 70,
+        spellPower: 18
     })
 });
 
@@ -40,10 +46,12 @@ const ENEMY_STATS = Object.freeze({
         spellPower: 0
     }),
     [EnemiesClass.SKELETON]: Object.freeze({
-        name: "Skeleton",
-        health: 75,
-        attackPower: 12,
-        spellPower: 0
+    name: "Skeleton",
+    health: 75,
+    attackPower: 3,
+    spellPower: 0,
+    attackType: "ranged",
+    attackRange: 240
     }),
     [EnemiesClass.EVILMAGE]: Object.freeze({
         name: "Evil Mage",
@@ -70,7 +78,9 @@ class Entity {
         ypos = 0,
         radius = 15,
         speed = 3,
-        critChance = 20
+        critChance = 20,
+        attackType = "melee",
+        attackRange
     }) {
         this.name = name;
         this.xpos = xpos;
@@ -81,14 +91,17 @@ class Entity {
         this.maxHealth = health;
         if (mana !== undefined) {
             this.mana = mana;
+            this.maxMana = mana;
         }
         this.attackPower = attackPower;
         this.spellPower = spellPower;
         this.critChance = critChance;
+        this.attackType = attackType;
+        this.attackRange = attackRange;
     }
 
-    move(dx, dy, level) {
-        moveEntity(this, dx, dy, level, "xpos", "ypos");
+    move(dx, dy, level, otherEntities = []) {
+        moveEntity(this, dx, dy, level, "xpos", "ypos", otherEntities);
     }
 
     get isAlive() {
@@ -118,6 +131,7 @@ class Player extends Entity {
         }
 
         super({ name, ...stats, xpos, ypos });
+        this.gold = 0;
         this.mageClass = mageClass;
     }
 }

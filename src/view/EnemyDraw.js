@@ -1,18 +1,165 @@
 class EnemyView {
   draw(enemy) {
+    if (!enemy.isAlive) return;
+
+    push();
+    noStroke();
+
+    if (enemy.enemyClass === "goblin") {
+      this.drawGoblin(enemy);
+    } else {
+      this.drawOtherEnemy(enemy);
+    }
+
+    this.drawHealthBar(enemy);
+    pop();
+  }
+
+  drawGoblin(enemy) {
+    const x = enemy.xpos;
+    const y = enemy.ypos;
+
+    // Shadow
+    fill(20, 20, 20, 100);
+    ellipse(x, y + 13, 30, 9);
+
+    // Feet
+    fill(65, 43, 30);
+    ellipse(x - 6, y + 10, 10, 6);
+    ellipse(x + 6, y + 10, 10, 6);
+
+    // Tunic and belt
+    fill(115, 65, 35);
+    rect(x - 9, y - 1, 18, 13, 3);
+    fill(220, 180, 65);
+    rect(x - 9, y + 5, 18, 3);
+
+    // Arms
+    fill(65, 155, 55);
+    ellipse(x - 11, y + 2, 7, 13);
+    ellipse(x + 11, y + 2, 7, 13);
+
+    // Pointed ears
+    fill(65, 155, 55);
+    triangle(x - 8, y - 12, x - 19, y - 19, x - 14, y - 7);
+    triangle(x + 8, y - 12, x + 19, y - 19, x + 14, y - 7);
+
+    // Head
+    ellipse(x, y - 8, 23, 21);
+
+    // Eyes
+    fill(255, 240, 180);
+    ellipse(x - 5, y - 9, 6, 7);
+    ellipse(x + 5, y - 9, 6, 7);
+
+    fill(25);
+    ellipse(x - 4, y - 9, 2, 4);
+    ellipse(x + 4, y - 9, 2, 4);
+
+    // Nose
+    fill(45, 115, 40);
+    triangle(x - 2, y - 5, x + 2, y - 5, x, y - 1);
+  }
+
+  drawOtherEnemy(enemy) {
+    if (enemy.enemyClass === "skeleton") {
+      this.drawSkeleton(enemy);
+      return;
+    }
+
     const colors = {
-      goblin: [50, 180, 70],
-      skeleton: [220, 220, 200],
       "evil-mage": [200, 50, 50],
       ghost: [150, 150, 230]
     };
 
     const enemyColor = colors[enemy.enemyClass] || [200, 50, 50];
-
-    push();
-    noStroke();
     fill(enemyColor[0], enemyColor[1], enemyColor[2]);
     circle(enemy.xpos, enemy.ypos, enemy.radius * 2);
+  }
+
+  drawSkeleton(enemy) {
+    const x = enemy.xpos;
+    const y = enemy.ypos;
+
+    // Shadow
+    fill(20, 20, 20, 100);
+    ellipse(x, y + 13, 30, 8);
+
+    // Bow behind the skeleton
+    push();
+    noFill();
+    stroke(120, 75, 35);
+    strokeWeight(3);
+    arc(x + 15, y, 20, 32, -HALF_PI, HALF_PI);
+    stroke(220, 205, 165);
+    strokeWeight(1);
+    line(x + 15, y - 16, x + 15, y + 16);
     pop();
+    noStroke();
+
+    // Legs
+    stroke(225, 220, 195);
+    strokeWeight(4);
+    line(x - 4, y + 5, x - 7, y + 13);
+    line(x + 4, y + 5, x + 7, y + 13);
+    noStroke();
+
+    // Rib cage and spine
+    fill(225, 220, 195);
+    rect(x - 7, y - 5, 14, 14, 4);
+    fill(95, 80, 65);
+    rect(x - 4, y - 3, 8, 2, 1);
+    rect(x - 5, y + 1, 10, 2, 1);
+    rect(x - 4, y + 5, 8, 2, 1);
+
+    // Arms
+    stroke(225, 220, 195);
+    strokeWeight(4);
+    line(x - 7, y - 2, x - 13, y + 3);
+    line(x + 7, y - 2, x + 13, y + 1);
+    noStroke();
+
+    // Skull
+    fill(235, 230, 205);
+    ellipse(x, y - 11, 19, 17);
+    rect(x - 6, y - 8, 12, 7, 2);
+
+    // Eye sockets and nose
+    fill(55, 45, 40);
+    ellipse(x - 4, y - 12, 5, 6);
+    ellipse(x + 4, y - 12, 5, 6);
+    triangle(x - 2, y - 6, x + 2, y - 6, x, y - 3);
+  }
+
+  drawArrow(arrow) {
+    push();
+    translate(arrow.x, arrow.y);
+    rotate(Math.atan2(arrow.vy, arrow.vx));
+
+    stroke(90, 55, 25);
+    strokeWeight(3);
+    line(-10, 0, 9, 0);
+
+    fill(220, 220, 200);
+    noStroke();
+    triangle(12, 0, 5, -4, 5, 4);
+
+    pop();
+  }
+
+  drawHealthBar(enemy) {
+    const barWidth = 36;
+    const barHeight = 5;
+    const healthRatio = enemy.maxHealth > 0
+      ? constrain(enemy.health / enemy.maxHealth, 0, 1)
+      : 0;
+    const barX = enemy.xpos - barWidth / 2;
+    const barY = enemy.ypos - enemy.radius - 13;
+
+    fill(50);
+    rect(barX, barY, barWidth, barHeight);
+
+    fill(40, 220, 70);
+    rect(barX, barY, barWidth * healthRatio, barHeight);
   }
 }

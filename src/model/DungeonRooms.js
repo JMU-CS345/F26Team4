@@ -1,11 +1,14 @@
 const DUNGEON_ROOM_SIZE = 600;
 const ROOM_GRID_SIZE = 12;
 const ROOM_GRID_CELL_SIZE = DUNGEON_ROOM_SIZE / ROOM_GRID_SIZE;
+const DUNGEON_LAYOUT_GRID_CELL_SIZE = 10;
 const DUNGEON_ROOM_WALL_THICKNESS = ROOM_GRID_CELL_SIZE;
 const DungeonRoomSides = Object.freeze(["north", "east", "south", "west"]);
 
 const TunnelPreset = Object.freeze({
     width: 100,
+    // Two tunnel halves make a 150px connection, exactly three 50px wall
+    // segments, so the final segment never needs to be stretched.
     length: 75,
     alignment: "center"
 });
@@ -130,21 +133,21 @@ const ROOM_ASCII_LAYOUTS = Object.freeze({
     ]),
     e1: Object.freeze([
         "OOOOOTTOOOOO",
-        "Ob-------OOO",
-        "Oe--O----bOO",
-        "O--OOb----oO",
-        "O---o------O",
+        "Ob------oOOO",
+        "Oe-OO----bOO",
+        "O--OOb---eoO",
+        "O--OO------O",
+        "T--b-------T",
         "T----------T",
-        "T----------T",
-        "O--o-------O",
-        "O------OoB-O",
+        "O----------O",
+        "O------OOB-O",
         "OB-E---OO--O",
         "OOo-------bO",
         "OOOOOTTOOOOO"
     ]),
     e2: Object.freeze([
         "OOOOOTTOOOOO",
-        "ObbOO--BOOOO",
+        "ObbO---BOOOO",
         "O-EO----oOOO",
         "O--o---eOOOO",
         "O------bOOOO",
@@ -152,7 +155,7 @@ const ROOM_ASCII_LAYOUTS = Object.freeze({
         "T----------T",
         "OOo------BOO",
         "OOOo--E-oOOO",
-        "OOOo----OOOO",
+        "OOOO----OOOO",
         "OOOOb--bOOOO",
         "OOOOOTTOOOOO"
     ]),
@@ -161,39 +164,39 @@ const ROOM_ASCII_LAYOUTS = Object.freeze({
         "OO-oo-----BO",
         "Obe-------EO",
         "O------OOOOO",
-        "Oo---------O",
+        "OB-----OOOOO",
         "T----------T",
         "T----------T",
-        "OooOOOb-boOO",
-        "OOOOOBBOOOOO",
+        "OOOOObbBOOOO",
+        "OOOOOBBBOOOO",
         "OO------bOOO",
-        "OE-o------bO",
+        "OE--o--o--bO",
         "OOOOOTTOOOOO"
     ]),
     e4: Object.freeze([
         "OOOOOTTOOOOO",
         "OO-------OOO",
         "O---E-----oO",
-        "OB---------O",
+        "OOOB-------O",
         "OOOOb------O",
-        "T--o-------T",
+        "TbOO-------T",
         "T----------T",
         "O--------bOO",
-        "O--Bb---oOOO",
-        "O--bOo-----O",
+        "O--BOO----OO",
+        "O--bOO-----O",
         "O-e-------EO",
         "OOOOOTTOOOOO"
     ]),
     e5: Object.freeze([
         "OOOOOTTOOOOO",
-        "OBb-O-----eO",
-        "Ob--Oo-bbOOO",
-        "O----------O",
+        "OBbOOO----eO",
+        "Ob-OOO-bbOOO",
+        "O--------OOO",
         "O----------O",
         "T---O------T",
         "T---OE-----T",
-        "OoOOOBb----O",
-        "O----------O",
+        "O----Bb----O",
+        "O----OOOO--O",
         "O---bOOOOB-O",
         "OE--------bO",
         "OOOOOTTOOOOO"
@@ -290,15 +293,28 @@ function rotateRoomGrid(grid, quarterTurns) {
     return rotated;
 }
 
+function flipRoomGrid(grid, flip) {
+    if (flip === "horizontal") {
+        return grid.map((row) => [...row].reverse());
+    }
+    if (flip === "vertical") {
+        return [...grid].reverse().map((row) => [...row]);
+    }
+    return grid;
+}
+
 function parseRoomAscii(
-    layout, tunnelSides, rotation, barrelSpawnRolls, enemySpawnRolls, wallSpawnRolls
+    layout, tunnelSides, rotation, barrelSpawnRolls, enemySpawnRolls, wallSpawnRolls, flip
 ) {
     const asciiRows = ROOM_ASCII_LAYOUTS[layout.name];
     if (!asciiRows || asciiRows.length === 0) {
         throw new RangeError(`Room layout ${layout.name} must define an ASCII grid`);
     }
 
-    const grid = rotateRoomGrid(asciiRows.map((row) => [...row]), rotation);
+    const grid = rotateRoomGrid(
+        flipRoomGrid(asciiRows.map((row) => [...row]), flip),
+        rotation
+    );
     const gridHeight = grid.length;
     const gridWidth = grid[0].length;
     if (gridWidth === 0 || grid.some((row) => row.length !== gridWidth)) {
@@ -341,12 +357,12 @@ function parseRoomAscii(
                     (tunnelMarkerCounts.get(tunnelSide) || 0) + 1
                 );
                 if (!tunnelSides.includes(tunnelSide)) {
-                    walls.push(new Wall(
+                    walls.push(Object.assign(new Wall(
                         gridX * cellSize,
                         gridY * cellSize,
                         cellSize,
                         cellSize
-                    ));
+                    ), { spriteSide: tunnelSide }));
                 }
                 continue;
             }
@@ -364,10 +380,56 @@ function parseRoomAscii(
             const x = gridX * cellSize;
             const y = gridY * cellSize;
             if (token === "O") {
-                walls.push(new Wall(x, y, cellSize, cellSize));
+                const atTop = gridY === 0;
+                const atBottom = gridY === gridHeight - 1;
+                const atLeft = gridX === 0;
+                const atRight = gridX === gridWidth - 1;
+                const hasActiveTunnelNeighbor = (neighborX, neighborY, expectedSide) => {
+                    if (neighborX < 0 || neighborX >= gridWidth ||
+                        neighborY < 0 || neighborY >= gridHeight) {
+                        return false;
+                    }
+                    const neighborSide = getTunnelSideAt(
+                        neighborX,
+                        neighborY,
+                        grid[neighborY][neighborX],
+                        gridWidth,
+                        gridHeight,
+                        cellSize
+                    );
+                    return neighborSide === expectedSide && tunnelSides.includes(neighborSide);
+                };
+                const tunnelJoinPosition = atTop &&
+                    hasActiveTunnelNeighbor(gridX + 1, gridY, "north") ? "top-left"
+                    : atTop && hasActiveTunnelNeighbor(gridX - 1, gridY, "north") ? "top-right"
+                    : atBottom && hasActiveTunnelNeighbor(gridX + 1, gridY, "south") ? "bottom-left"
+                    : atBottom && hasActiveTunnelNeighbor(gridX - 1, gridY, "south") ? "bottom-right"
+                    : atLeft && hasActiveTunnelNeighbor(gridX, gridY + 1, "west") ? "left-top"
+                    : atLeft && hasActiveTunnelNeighbor(gridX, gridY - 1, "west") ? "left-bottom"
+                    : atRight && hasActiveTunnelNeighbor(gridX, gridY + 1, "east") ? "right-top"
+                    : atRight && hasActiveTunnelNeighbor(gridX, gridY - 1, "east") ? "right-bottom"
+                    : null;
+                const side = atTop && atLeft ? "top-left"
+                    : atTop && atRight ? "top-right"
+                    : atBottom && atLeft ? "bottom-left"
+                    : atBottom && atRight ? "bottom-right"
+                    : tunnelJoinPosition ? `tunnel-join-${tunnelJoinPosition}`
+                    : atTop ? "top"
+                    : atBottom ? "bottom"
+                    : atLeft ? "left"
+                    : atRight ? "right"
+                    : "interior";
+
+                walls.push({
+                    ...new Wall(x, y, cellSize, cellSize),
+                    spriteSide: side
+                });
             } else if (token === "o") {
                 if (wallSpawnRolls[optionalWallIndex]) {
-                    walls.push(new Wall(x, y, cellSize, cellSize));
+                    walls.push(Object.assign(
+                        new Wall(x, y, cellSize, cellSize),
+                        { spriteSide: "interior" }
+                    ));
                 }
                 optionalWallIndex += 1;
             } else if (token === "B") {
@@ -445,6 +507,69 @@ function parseRoomAscii(
         throw new RangeError(`Miniboss room layout ${layout.name} must define a miniboss spawn point`);
     }
 
+    // Pick wall cases from the floor cells around every wall.
+    const wallCells = new Set(walls.map((wall) =>
+        `${Math.round(wall.xpos / cellSize)},${Math.round(wall.ypos / cellSize)}`
+    ));
+    const openTokens = new Set(["-", "o", "T", "B", "b", "E", "e", "S", "C", "M"]);
+    for (const wall of walls) {
+        if (!Number.isFinite(wall.xpos) || !Number.isFinite(wall.ypos)) continue;
+        const gx = Math.round(wall.xpos / cellSize);
+        const gy = Math.round(wall.ypos / cellSize);
+        const neighbors = [
+            [0, -1, "top"], [1, 0, "right"], [0, 1, "bottom"], [-1, 0, "left"]
+        ];
+        const open = neighbors.filter(([dx, dy]) => {
+            const nx = gx + dx, ny = gy + dy;
+            return ny >= 0 && ny < gridHeight && nx >= 0 && nx < gridWidth &&
+                openTokens.has(grid[ny][nx]) && !wallCells.has(`${nx},${ny}`);
+        }).map(([, , side]) => side);
+        const diagonalFloors = [
+            [-1, -1, "top-left"], [1, -1, "top-right"],
+            [1, 1, "bottom-right"], [-1, 1, "bottom-left"]
+        ];
+        const openDiagonals = open.length === 0 ? diagonalFloors.filter(([dx, dy]) => {
+            const nx = gx + dx, ny = gy + dy;
+            return ny >= 0 && ny < gridHeight && nx >= 0 && nx < gridWidth &&
+                openTokens.has(grid[ny][nx]) && !wallCells.has(`${nx},${ny}`);
+        }) : [];
+        const touchingWalls = neighbors.filter(([dx, dy]) =>
+            wallCells.has(`${gx + dx},${gy + dy}`)
+        ).map(([, , side]) => side);
+        const isInterior = wall.spriteSide === "interior";
+        const isRoomCorner = ["top-left", "top-right", "bottom-left", "bottom-right"]
+            .includes(wall.spriteSide);
+        wall.background = !isInterior && open.length === 0 &&
+            (openDiagonals.length === 0 || isRoomCorner);
+        const diagonalShape = openDiagonals.length === 4
+            ? "diagonal-all"
+            : openDiagonals.length === 2 &&
+            openDiagonals[0][2] === "top-left" &&
+            openDiagonals[1][2] === "bottom-right"
+            ? "diagonal-tl-br"
+            : openDiagonals.length === 2 &&
+                openDiagonals[0][2] === "top-right" &&
+                openDiagonals[1][2] === "bottom-left"
+                ? "diagonal-tr-bl"
+                : openDiagonals.length === 2 &&
+                    openDiagonals[0][2] === "top-left" &&
+                    openDiagonals[1][2] === "top-right"
+                    ? "diagonal-both-top"
+                    : openDiagonals.length === 2 &&
+                        openDiagonals[0][2] === "bottom-right" &&
+                        openDiagonals[1][2] === "bottom-left"
+                        ? "diagonal-both-bottom"
+                        : openDiagonals.length > 0
+                            ? `diagonal-${openDiagonals.map(([, , side]) => side).join("-")}`
+                            : "none";
+        // Keep the exact floor adjacency mask for exterior, interior, and
+        // tunnel-joint walls alike.
+        wall.wallShape = open.length > 0
+            ? open.join("-")
+            : diagonalShape;
+        wall.touchingWalls = touchingWalls;
+    }
+
     return {
         walls,
         enemySpawnPoints,
@@ -478,7 +603,7 @@ function createRoomTunnels(layout, tunnelSides, gridCellSize) {
 
 function createRoom(
     layout, tunnelSides, rotation = 0, barrelSpawnRolls, enemySpawnRolls,
-    wallSpawnRolls
+    wallSpawnRolls, flip = null
 ) {
     const knownLayouts = Object.values(DUNGEON_ROOM_LAYOUTS);
     const roomLayout = typeof layout === "string"
@@ -490,6 +615,9 @@ function createRoom(
     }
     if (!Number.isInteger(rotation) || rotation < 0 || rotation > 3) {
         throw new RangeError("Room rotation must be a quarter-turn count from 0 to 3");
+    }
+    if (flip !== null && flip !== "horizontal" && flip !== "vertical") {
+        throw new RangeError("Room flip must be horizontal, vertical, or null");
     }
     const optionalBarrelCount = ROOM_ASCII_LAYOUTS[roomLayout.name]
         .join("")
@@ -540,13 +668,14 @@ function createRoom(
 
     const roomGeometry = parseRoomAscii(
         roomLayout, sides, rotation, resolvedBarrelSpawnRolls, resolvedEnemySpawnRolls,
-        resolvedWallSpawnRolls
+        resolvedWallSpawnRolls, flip
     );
     return {
         ...roomLayout,
         ...roomGeometry,
         ascii: ROOM_ASCII_LAYOUTS[roomLayout.name],
         rotation,
+        flip,
         barrelSpawnRolls: [...resolvedBarrelSpawnRolls],
         enemySpawnRolls: [...resolvedEnemySpawnRolls],
         wallSpawnRolls: [...resolvedWallSpawnRolls],
@@ -561,6 +690,7 @@ const DungeonRooms = Object.freeze({
     wallThickness: DUNGEON_ROOM_WALL_THICKNESS,
     gridSize: ROOM_GRID_SIZE,
     gridCellSize: ROOM_GRID_CELL_SIZE,
+    placementGridCellSize: DUNGEON_LAYOUT_GRID_CELL_SIZE,
     sides: DungeonRoomSides,
     tunnelPreset: TunnelPreset,
     asciiLayouts: ROOM_ASCII_LAYOUTS,
