@@ -526,8 +526,8 @@ function updateEnemies() {
   for (const enemy of enemies) {
     if (!enemy.isAlive) continue;
 
-    const dx = player.xpos - enemy.xpos;
-    const dy = player.ypos - enemy.ypos;
+    let dx = player.xpos - enemy.xpos;
+    let dy = player.ypos - enemy.ypos;
     const attackRange = enemy.attackType === "ranged"
       ? enemy.attackRange
       : player.radius + enemy.radius + 8;
