@@ -1,38 +1,36 @@
-let inventory = {
-    armor : null, 
-    melee : null, 
-    magic : null, 
-    perk : [null, null, null],
-    healPotion : new HealPotion("name", "desc", 10, 0),
-    manaPotion : new ManaPotion("name", "desc", 5, 0),
-};
+let inventory = new Map();
+inventory.set(Armor, null);
+inventory.set(Armor, new Armor("Iron Armor", "Protects", 10));
+inventory.set(Melee, null);
+inventory.set(Magic, null);
+inventory.set(Perk, [null, null, null]);
+inventory.set(HealPotion, new HealPotion("Health Potion", "Replenishes Health", 10, 0));
+inventory.set(ManaPotion, new ManaPotion("Mana Potion", "Replenishes Mana", 5, 0));
 
 function addItem(item) {
-    if (item.itemType == Armor) {
-        inventory.armor.drop()
-        inventory.armor = item;
-    } else if (item.itemType == Melee) {
-        inventory.melee.drop();
-        inventory.melee = item;
-    } else if (item.itemType == Magic) {
-        inventory.magic.drop()
-        inventory.magic = item;
-    } else if (item.itemType == Perk) {
-        if (inventory.perk[0] == null) {
-            inventory.perk[0] = item;
-        } else if (inventory.perk[1] == null) {
-            inventory.perk[1] = item;
-        } else if (inventory.perk[2] == null) {
-            inventory.perk[2] = item;
+    let type = item.itemType;
+    let slot = inventory.get(type);
+
+    if (slot == null) {
+        inventory.set(type, item);
+    } else if (type == Perk) {
+        if (slot[0] == null) {
+            slot[0] = item;
+        } else if (slot[1] == null) {
+            slot[1] = item;
+        } else if (slot[2] == null) {
+            slot[2] = item;
         } else {
-            inventory.perk[0].drop();
-            inventory.perk[0] = inventory.perk[1];
-            inventory.perk[1] = inventory.perk[2];
-            inventory.perk[2] = item;
+            slot[0].drop();
+            slot[0] = slot[1];
+            slot[1] = slot[2];
+            slot[2] = item;
         }
-    } else if (item.itemType == HealPotion) {
-        inventory.healPotion.add(item.count);
-    } else if (item.itemType == ManaPotion) {
-        inventory.manaPotion.add(item.count);
+    } else if (type == HealPotion || type == ManaPotion) {
+        slot.add(item.getCount());
+    } else {
+        slot.drop();
+        inventory.set(type, item);
     }
+
 }

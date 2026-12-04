@@ -164,5 +164,8 @@ function draw() {
         drawMageSelect();
     } else if (gameState === "game") {
         drawDungeon();
+        if (inventoryToggle) {
+            drawInventory();
+        }
     }
 }
