@@ -44,7 +44,7 @@ class PlayerController {
     if (held("w", 87) || held("arrowup", UP_ARROW)) dy -= 1;
     if (held("s", 83) || held("arrowdown", DOWN_ARROW)) dy += 1;
 
-    this.player.move(dx, dy, level);
+    this.player.move(dx, dy, level, enemies);
     this.nearbyInteractable = level.getNearbyInteractable(
       this.player.xpos,
       this.player.ypos,
@@ -59,6 +59,5 @@ class PlayerController {
         this.player.radius
       );
     }
-    this.player.move(dx, dy, level, enemies);
   }
 }

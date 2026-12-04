@@ -62,7 +62,13 @@ function drawMageSelect() {
 
     textSize(48);
     text("Choose a Mage Type", width / 2, height / 3);
-
+    if (mageSelectError) {
+        fill(255, 220, 220);
+        noStroke();
+        textAlign(CENTER, CENTER);
+        textSize(14);
+        text(mageSelectError, width / 2, height * 0.88, width - 32, 60);
+    }
 }
 
 /*function drawMainGame() {
@@ -108,19 +114,12 @@ function selectMage(type, seed = Date.now()) {
         console.log("Selected:", mageType);
         saveButton();
         inventoryButton();
+        gameState = "game";
     } catch (error) {
         console.error("Could not start the dungeon:", error);
         mageSelectError = `Could not generate dungeon: ${error.message}`;
+        gameState = "mageSelect";
     }
-}
-
-    /*fireButton.hide();
-    iceButton.hide();
-    mindButton.hide();
-   // setupMovement();
-    gameState = "game";*/
-    console.log("Selected:", mageType);
-
 }
 
 function drawHealthBar(x, y, w, h, health, maxHealth) {

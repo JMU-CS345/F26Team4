@@ -420,8 +420,6 @@ function setupDungeon(seed = Date.now(), options = {}) {
   );
   playerController = new PlayerController(player);
   playerView = new PlayerView();
-  playerController = new PlayerController(player);
-  playerView = new PlayerView();
   combatController = new CombatController();
   enemyView = new EnemyView();
   dungeonView = new DungeonView();
@@ -440,7 +438,7 @@ function setupDungeon(seed = Date.now(), options = {}) {
       const enemyType = enemyTypes[enemyIndex % enemyTypes.length];
       enemyIndex += 1;
 
-      return new Enemy(
+      const enemy = new Enemy(
         enemyType,
         roomPosition.x + point.x,
         roomPosition.y + point.y
@@ -482,9 +480,9 @@ function drawDungeon() {
     dungeonGeometry.visibleWalls,
     enemies,
     enemyView,
+    arrows,
     playerController.nearbyInteractable
   );
-  dungeonView.draw(dungeonLayout, dungeonGeometry, player, playerView, dungeonGeometry.visibleWalls, enemies, enemyView, arrows);
 
   push();
   noStroke();
@@ -526,36 +524,14 @@ function updateEnemies() {
   const enemiesReadyToAttack = [];
 
   for (const enemy of enemies) {
-    const dx = player.xpos - enemy.xpos;
-    const dy = player.ypos - enemy.ypos;
-    const distance = Math.hypot(dx, dy);
-    const stopDistance = enemy.radius + player.radius + 2;
-    const canSeePlayer = distance < detectionRange &&
-      level.hasLineOfSight(enemy.xpos, enemy.ypos, player.xpos, player.ypos);
-
-    if (canSeePlayer) {
-      if (distance > stopDistance) {
-        enemy.move(dx, dy, level);
-      }
-      continue;
-    }
-
-    const returnX = enemy.spawnX - enemy.xpos;
-    const returnY = enemy.spawnY - enemy.ypos;
-    const returnDistance = Math.hypot(returnX, returnY);
-    if (returnDistance > 0.5) {
-      const speed = enemy.speed;
-      enemy.speed = Math.min(speed, returnDistance);
-      enemy.move(returnX, returnY, level);
-      enemy.speed = speed;
     if (!enemy.isAlive) continue;
 
+    const dx = player.xpos - enemy.xpos;
+    const dy = player.ypos - enemy.ypos;
     const attackRange = enemy.attackType === "ranged"
       ? enemy.attackRange
       : player.radius + enemy.radius + 8;
 
-    let dx = player.xpos - enemy.xpos;
-    let dy = player.ypos - enemy.ypos;
     let distance = Math.hypot(dx, dy);
 
     // Move toward the player until this enemy reaches its attack range.
