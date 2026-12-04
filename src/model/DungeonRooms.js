@@ -133,21 +133,21 @@ const ROOM_ASCII_LAYOUTS = Object.freeze({
     ]),
     e1: Object.freeze([
         "OOOOOTTOOOOO",
-        "Ob-------OOO",
-        "Oe--O----bOO",
-        "O--OOb----oO",
-        "O---o------O",
+        "Ob------oOOO",
+        "Oe-OO----bOO",
+        "O--OOb---eoO",
+        "O--OO------O",
+        "T--b-------T",
         "T----------T",
-        "T----------T",
-        "O--o-------O",
-        "O------OoB-O",
+        "O----------O",
+        "O------OOB-O",
         "OB-E---OO--O",
         "OOo-------bO",
         "OOOOOTTOOOOO"
     ]),
     e2: Object.freeze([
         "OOOOOTTOOOOO",
-        "ObbOO--BOOOO",
+        "ObbO---BOOOO",
         "O-EO----oOOO",
         "O--o---eOOOO",
         "O------bOOOO",
@@ -155,7 +155,7 @@ const ROOM_ASCII_LAYOUTS = Object.freeze({
         "T----------T",
         "OOo------BOO",
         "OOOo--E-oOOO",
-        "OOOo----OOOO",
+        "OOOO----OOOO",
         "OOOOb--bOOOO",
         "OOOOOTTOOOOO"
     ]),
@@ -164,39 +164,39 @@ const ROOM_ASCII_LAYOUTS = Object.freeze({
         "OO-oo-----BO",
         "Obe-------EO",
         "O------OOOOO",
-        "Oo---------O",
+        "OB-----OOOOO",
         "T----------T",
         "T----------T",
-        "OooOOOb-boOO",
-        "OOOOOBBOOOOO",
+        "OOOOObbBOOOO",
+        "OOOOOBBBOOOO",
         "OO------bOOO",
-        "OE-o------bO",
+        "OE--o--o--bO",
         "OOOOOTTOOOOO"
     ]),
     e4: Object.freeze([
         "OOOOOTTOOOOO",
         "OO-------OOO",
         "O---E-----oO",
-        "OB---------O",
+        "OOOB-------O",
         "OOOOb------O",
-        "T--o-------T",
+        "TbOO-------T",
         "T----------T",
         "O--------bOO",
-        "O--Bb---oOOO",
-        "O--bOo-----O",
+        "O--BOO----OO",
+        "O--bOO-----O",
         "O-e-------EO",
         "OOOOOTTOOOOO"
     ]),
     e5: Object.freeze([
         "OOOOOTTOOOOO",
-        "OBb-O-----eO",
-        "Ob--Oo-bbOOO",
-        "O----------O",
+        "OBbOOO----eO",
+        "Ob-OOO-bbOOO",
+        "O--------OOO",
         "O----------O",
         "T---O------T",
         "T---OE-----T",
-        "OoOOOBb----O",
-        "O----------O",
+        "O----Bb----O",
+        "O----OOOO--O",
         "O---bOOOOB-O",
         "OE--------bO",
         "OOOOOTTOOOOO"
@@ -293,15 +293,28 @@ function rotateRoomGrid(grid, quarterTurns) {
     return rotated;
 }
 
+function flipRoomGrid(grid, flip) {
+    if (flip === "horizontal") {
+        return grid.map((row) => [...row].reverse());
+    }
+    if (flip === "vertical") {
+        return [...grid].reverse().map((row) => [...row]);
+    }
+    return grid;
+}
+
 function parseRoomAscii(
-    layout, tunnelSides, rotation, barrelSpawnRolls, enemySpawnRolls, wallSpawnRolls
+    layout, tunnelSides, rotation, barrelSpawnRolls, enemySpawnRolls, wallSpawnRolls, flip
 ) {
     const asciiRows = ROOM_ASCII_LAYOUTS[layout.name];
     if (!asciiRows || asciiRows.length === 0) {
         throw new RangeError(`Room layout ${layout.name} must define an ASCII grid`);
     }
 
-    const grid = rotateRoomGrid(asciiRows.map((row) => [...row]), rotation);
+    const grid = rotateRoomGrid(
+        flipRoomGrid(asciiRows.map((row) => [...row]), flip),
+        rotation
+    );
     const gridHeight = grid.length;
     const gridWidth = grid[0].length;
     if (gridWidth === 0 || grid.some((row) => row.length !== gridWidth)) {
@@ -494,6 +507,69 @@ function parseRoomAscii(
         throw new RangeError(`Miniboss room layout ${layout.name} must define a miniboss spawn point`);
     }
 
+    // Pick wall cases from the floor cells around every wall.
+    const wallCells = new Set(walls.map((wall) =>
+        `${Math.round(wall.xpos / cellSize)},${Math.round(wall.ypos / cellSize)}`
+    ));
+    const openTokens = new Set(["-", "o", "T", "B", "b", "E", "e", "S", "C", "M"]);
+    for (const wall of walls) {
+        if (!Number.isFinite(wall.xpos) || !Number.isFinite(wall.ypos)) continue;
+        const gx = Math.round(wall.xpos / cellSize);
+        const gy = Math.round(wall.ypos / cellSize);
+        const neighbors = [
+            [0, -1, "top"], [1, 0, "right"], [0, 1, "bottom"], [-1, 0, "left"]
+        ];
+        const open = neighbors.filter(([dx, dy]) => {
+            const nx = gx + dx, ny = gy + dy;
+            return ny >= 0 && ny < gridHeight && nx >= 0 && nx < gridWidth &&
+                openTokens.has(grid[ny][nx]) && !wallCells.has(`${nx},${ny}`);
+        }).map(([, , side]) => side);
+        const diagonalFloors = [
+            [-1, -1, "top-left"], [1, -1, "top-right"],
+            [1, 1, "bottom-right"], [-1, 1, "bottom-left"]
+        ];
+        const openDiagonals = open.length === 0 ? diagonalFloors.filter(([dx, dy]) => {
+            const nx = gx + dx, ny = gy + dy;
+            return ny >= 0 && ny < gridHeight && nx >= 0 && nx < gridWidth &&
+                openTokens.has(grid[ny][nx]) && !wallCells.has(`${nx},${ny}`);
+        }) : [];
+        const touchingWalls = neighbors.filter(([dx, dy]) =>
+            wallCells.has(`${gx + dx},${gy + dy}`)
+        ).map(([, , side]) => side);
+        const isInterior = wall.spriteSide === "interior";
+        const isRoomCorner = ["top-left", "top-right", "bottom-left", "bottom-right"]
+            .includes(wall.spriteSide);
+        wall.background = !isInterior && open.length === 0 &&
+            (openDiagonals.length === 0 || isRoomCorner);
+        const diagonalShape = openDiagonals.length === 4
+            ? "diagonal-all"
+            : openDiagonals.length === 2 &&
+            openDiagonals[0][2] === "top-left" &&
+            openDiagonals[1][2] === "bottom-right"
+            ? "diagonal-tl-br"
+            : openDiagonals.length === 2 &&
+                openDiagonals[0][2] === "top-right" &&
+                openDiagonals[1][2] === "bottom-left"
+                ? "diagonal-tr-bl"
+                : openDiagonals.length === 2 &&
+                    openDiagonals[0][2] === "top-left" &&
+                    openDiagonals[1][2] === "top-right"
+                    ? "diagonal-both-top"
+                    : openDiagonals.length === 2 &&
+                        openDiagonals[0][2] === "bottom-right" &&
+                        openDiagonals[1][2] === "bottom-left"
+                        ? "diagonal-both-bottom"
+                        : openDiagonals.length > 0
+                            ? `diagonal-${openDiagonals.map(([, , side]) => side).join("-")}`
+                            : "none";
+        // Keep the exact floor adjacency mask for exterior, interior, and
+        // tunnel-joint walls alike.
+        wall.wallShape = open.length > 0
+            ? open.join("-")
+            : diagonalShape;
+        wall.touchingWalls = touchingWalls;
+    }
+
     return {
         walls,
         enemySpawnPoints,
@@ -527,7 +603,7 @@ function createRoomTunnels(layout, tunnelSides, gridCellSize) {
 
 function createRoom(
     layout, tunnelSides, rotation = 0, barrelSpawnRolls, enemySpawnRolls,
-    wallSpawnRolls
+    wallSpawnRolls, flip = null
 ) {
     const knownLayouts = Object.values(DUNGEON_ROOM_LAYOUTS);
     const roomLayout = typeof layout === "string"
@@ -539,6 +615,9 @@ function createRoom(
     }
     if (!Number.isInteger(rotation) || rotation < 0 || rotation > 3) {
         throw new RangeError("Room rotation must be a quarter-turn count from 0 to 3");
+    }
+    if (flip !== null && flip !== "horizontal" && flip !== "vertical") {
+        throw new RangeError("Room flip must be horizontal, vertical, or null");
     }
     const optionalBarrelCount = ROOM_ASCII_LAYOUTS[roomLayout.name]
         .join("")
@@ -589,13 +668,14 @@ function createRoom(
 
     const roomGeometry = parseRoomAscii(
         roomLayout, sides, rotation, resolvedBarrelSpawnRolls, resolvedEnemySpawnRolls,
-        resolvedWallSpawnRolls
+        resolvedWallSpawnRolls, flip
     );
     return {
         ...roomLayout,
         ...roomGeometry,
         ascii: ROOM_ASCII_LAYOUTS[roomLayout.name],
         rotation,
+        flip,
         barrelSpawnRolls: [...resolvedBarrelSpawnRolls],
         enemySpawnRolls: [...resolvedEnemySpawnRolls],
         wallSpawnRolls: [...resolvedWallSpawnRolls],

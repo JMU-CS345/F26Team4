@@ -7,8 +7,6 @@ function saveButton() {
     save.size(width / 16, height / 20);
     save.position(0, save.height);
     save.style("background-color", color(210, 247, 232));
-    save.style("font-family", "Georgia")
-    save.style('border-radius', '8px'); 
     save.style('cursor', 'pointer');
 
     save.mousePressed(() => {
@@ -22,8 +20,6 @@ function saveButtons(action) {
     saveOne.size(width / 5, height / 8);
     saveOne.position(width / 2 - saveOne.width / 2, height * 1/4);
     saveOne.style("background-color", color(66, 135, 245));
-    saveOne.style("font-family", "Georgia")
-    saveOne.style('border-radius', '8px'); 
     saveOne.style('cursor', 'pointer');
 
     saveOne.mousePressed(() => {
@@ -38,8 +34,6 @@ function saveButtons(action) {
     saveTwo.size(width / 5, height / 8);
     saveTwo.position(width / 2 - saveTwo.width / 2, height *  2/4);
     saveTwo.style("background-color", color(138, 67, 209));
-    saveTwo.style("font-family", "Georgia")
-    saveTwo.style('border-radius', '8px'); 
     saveTwo.style('cursor', 'pointer');
 
     saveTwo.mousePressed(() => {
@@ -54,8 +48,6 @@ function saveButtons(action) {
     saveThree.size(width / 5, height / 8);
     saveThree.position(width / 2 - saveThree.width / 2, height * 3/4);
     saveThree.style("background-color", color(209, 56, 199));
-    saveThree.style("font-family", "Georgia")
-    saveThree.style('border-radius', '8px'); 
     saveThree.style('cursor', 'pointer');
 
     saveThree.mousePressed(() => {

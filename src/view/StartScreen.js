@@ -41,7 +41,6 @@ function drawTitleScreen() {
     }
 
     textSize(titleSize);
-    textFont("Georgia")
     fill(200, 20, 240);
     stroke(50, 20, 100);
     strokeWeight(6);
@@ -112,6 +111,7 @@ function selectMage(type, seed = Date.now()) {
         console.error("Could not start the dungeon:", error);
         mageSelectError = `Could not generate dungeon: ${error.message}`;
     }
+}
 
     /*fireButton.hide();
     iceButton.hide();
