@@ -46,10 +46,12 @@ const ENEMY_STATS = Object.freeze({
         spellPower: 0
     }),
     [EnemiesClass.SKELETON]: Object.freeze({
-        name: "Skeleton",
-        health: 75,
-        attackPower: 12,
-        spellPower: 0
+    name: "Skeleton",
+    health: 75,
+    attackPower: 3,
+    spellPower: 0,
+    attackType: "ranged",
+    attackRange: 240
     }),
     [EnemiesClass.EVILMAGE]: Object.freeze({
         name: "Evil Mage",
@@ -76,7 +78,9 @@ class Entity {
         ypos = 0,
         radius = 15,
         speed = 3,
-        critChance = 20
+        critChance = 20,
+        attackType = "melee",
+        attackRange
     }) {
         this.name = name;
         this.xpos = xpos;
@@ -92,6 +96,8 @@ class Entity {
         this.attackPower = attackPower;
         this.spellPower = spellPower;
         this.critChance = critChance;
+        this.attackType = attackType;
+        this.attackRange = attackRange;
     }
 
     move(dx, dy, level, otherEntities = []) {

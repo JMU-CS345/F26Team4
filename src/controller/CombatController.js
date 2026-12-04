@@ -23,24 +23,32 @@ class CombatController {
     return target.enemy;
   }
 
-  enemyAttack(player, enemies) {
-  let attacked = false;
+  enemyAttack(player, enemies, arrows) {
+    for (const enemy of enemies) {
+        if (!enemy.isAlive) continue;
 
-  for (const enemy of enemies) {
-    if (!enemy.isAlive) continue;
+        const dx = player.xpos - enemy.xpos;
+        const dy = player.ypos - enemy.ypos;
+        const distance = Math.hypot(dx, dy);
 
-    const distance = Math.hypot(
-      player.xpos - enemy.xpos,
-      player.ypos - enemy.ypos
-    );
-    const attackRange = player.radius + enemy.radius + 8;
+        if (enemy.attackType === "ranged") {
+        if (distance <= enemy.attackRange && distance > 0) {
+            arrows.push({
+            x: enemy.xpos,
+            y: enemy.ypos,
+            vx: (dx / distance) * ARROW_SPEED,
+            vy: (dy / distance) * ARROW_SPEED,
+            radius: ARROW_RADIUS,
+            damage: enemy.attackPower
+            });
+        }
+        } else {
+        const meleeRange = player.radius + enemy.radius + 8;
 
-    if (distance <= attackRange) {
-      enemy.attack(player);
-      attacked = true;
+        if (distance <= meleeRange) {
+            enemy.attack(player);
+        }
+        }
     }
-  }
-
-  return attacked;
-}
+    }
 }

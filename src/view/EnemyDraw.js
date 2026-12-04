@@ -62,8 +62,12 @@ class EnemyView {
   }
 
   drawOtherEnemy(enemy) {
+    if (enemy.enemyClass === "skeleton") {
+      this.drawSkeleton(enemy);
+      return;
+    }
+
     const colors = {
-      skeleton: [220, 220, 200],
       "evil-mage": [200, 50, 50],
       ghost: [150, 150, 230]
     };
@@ -71,6 +75,76 @@ class EnemyView {
     const enemyColor = colors[enemy.enemyClass] || [200, 50, 50];
     fill(enemyColor[0], enemyColor[1], enemyColor[2]);
     circle(enemy.xpos, enemy.ypos, enemy.radius * 2);
+  }
+
+  drawSkeleton(enemy) {
+    const x = enemy.xpos;
+    const y = enemy.ypos;
+
+    // Shadow
+    fill(20, 20, 20, 100);
+    ellipse(x, y + 13, 30, 8);
+
+    // Bow behind the skeleton
+    push();
+    noFill();
+    stroke(120, 75, 35);
+    strokeWeight(3);
+    arc(x + 15, y, 20, 32, -HALF_PI, HALF_PI);
+    stroke(220, 205, 165);
+    strokeWeight(1);
+    line(x + 15, y - 16, x + 15, y + 16);
+    pop();
+    noStroke();
+
+    // Legs
+    stroke(225, 220, 195);
+    strokeWeight(4);
+    line(x - 4, y + 5, x - 7, y + 13);
+    line(x + 4, y + 5, x + 7, y + 13);
+    noStroke();
+
+    // Rib cage and spine
+    fill(225, 220, 195);
+    rect(x - 7, y - 5, 14, 14, 4);
+    fill(95, 80, 65);
+    rect(x - 4, y - 3, 8, 2, 1);
+    rect(x - 5, y + 1, 10, 2, 1);
+    rect(x - 4, y + 5, 8, 2, 1);
+
+    // Arms
+    stroke(225, 220, 195);
+    strokeWeight(4);
+    line(x - 7, y - 2, x - 13, y + 3);
+    line(x + 7, y - 2, x + 13, y + 1);
+    noStroke();
+
+    // Skull
+    fill(235, 230, 205);
+    ellipse(x, y - 11, 19, 17);
+    rect(x - 6, y - 8, 12, 7, 2);
+
+    // Eye sockets and nose
+    fill(55, 45, 40);
+    ellipse(x - 4, y - 12, 5, 6);
+    ellipse(x + 4, y - 12, 5, 6);
+    triangle(x - 2, y - 6, x + 2, y - 6, x, y - 3);
+  }
+
+  drawArrow(arrow) {
+    push();
+    translate(arrow.x, arrow.y);
+    rotate(Math.atan2(arrow.vy, arrow.vx));
+
+    stroke(90, 55, 25);
+    strokeWeight(3);
+    line(-10, 0, 9, 0);
+
+    fill(220, 220, 200);
+    noStroke();
+    triangle(12, 0, 5, -4, 5, 4);
+
+    pop();
   }
 
   drawHealthBar(enemy) {
