@@ -207,6 +207,9 @@ class DungeonView {
         for (const barrel of geometry.barrels || []) {
             this.drawBarrel(barrel, "upper");
         }
+        for (const chest of geometry.chests || []) {
+            this.drawChest(chest);
+        }
         playerView.draw(
             player,
             playerController.isMoving,
@@ -221,9 +224,6 @@ class DungeonView {
         }
         for (const torch of geometry.torches || []) {
             this.drawTorch(torch);
-        }
-        for (const chest of geometry.chests || []) {
-            this.drawChest(chest);
         }
         if (nearbyInteractable) {
             this.drawInteractionPrompt(nearbyInteractable);
@@ -534,14 +534,15 @@ class DungeonView {
     }
 
     drawBarrel(barrel, part = "full") {
+        const drawSize = barrel.spriteSize * 0.9;
         const sourceHeight = part === "full" ? TILE_SIZE : TILE_SIZE / 2;
         const sourceY = barrel.spriteY + (part === "lower" ? TILE_SIZE / 2 : 0);
         const destinationHeight = part === "full"
-            ? barrel.spriteSize
-            : barrel.spriteSize / 2;
+            ? drawSize
+            : drawSize / 2;
         const destinationY = part === "upper"
-            ? -barrel.spriteSize / 4
-            : part === "lower" ? barrel.spriteSize / 4 : 0;
+            ? -drawSize / 4
+            : part === "lower" ? drawSize / 4 : 0;
         push();
         translate(
             barrel.spriteXpos + barrel.spriteSize / 2,
@@ -553,7 +554,7 @@ class DungeonView {
             dungeonTileset,
             0,
             destinationY,
-            barrel.spriteSize,
+            drawSize,
             destinationHeight,
             barrel.spriteX,
             sourceY,
@@ -586,12 +587,12 @@ class DungeonView {
             : { x: object.xpos + object.width / 2, y: object.ypos - 10 };
         push();
         rectMode(CORNER);
-        stroke(252, 218, 114);
+        stroke(255);
         strokeWeight(1);
         fill(22, 15, 28, 235);
         rect(position.x - 8, position.y - 8, 16, 16);
         noStroke();
-        fill(255, 244, 195);
+        fill(255);
         textAlign(CENTER, CENTER);
         textSize(6);
         text("E", position.x, position.y + 0.5);

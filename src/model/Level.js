@@ -70,7 +70,8 @@ class Level {
     let closest = null;
     let closestDistance = Infinity;
     for (const object of this.walls) {
-      if (!object.interactable || !object.collidesWithCircle(x, y, radius)) {
+      const interactionRadius = radius + (object.interactionRange || 0);
+      if (!object.interactable || !object.collidesWithCircle(x, y, interactionRadius)) {
         continue;
       }
       const dx = object.xpos + object.width / 2 - x;

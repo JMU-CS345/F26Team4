@@ -109,6 +109,7 @@ class Chest extends WorldObject {
         this.spriteYpos = centerY - spriteSize / 2;
         this.spriteSize = spriteSize;
         this.opened = false;
+        this.interactionRange = 5;
     }
 
     getInteractionPromptPosition() {
