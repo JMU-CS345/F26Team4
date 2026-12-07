@@ -528,19 +528,31 @@ function updateEnemies() {
 
     let dx = player.xpos - enemy.xpos;
     let dy = player.ypos - enemy.ypos;
+    let distance = Math.hypot(dx, dy);
+    const canSeePlayer = distance <= COMBAT_START_RANGE &&
+      level.hasLineOfSight(enemy.xpos, enemy.ypos, player.xpos, player.ypos);
+    const otherEntities = [
+      player,
+      ...enemies.filter((other) => other !== enemy)
+    ];
+
+    if (!canSeePlayer) {
+      dx = enemy.spawnX - enemy.xpos;
+      dy = enemy.spawnY - enemy.ypos;
+      distance = Math.hypot(dx, dy);
+
+      if (distance > 0.5) {
+        enemy.move(dx, dy, level, otherEntities);
+      }
+      continue;
+    }
+
     const attackRange = enemy.attackType === "ranged"
       ? enemy.attackRange
       : player.radius + enemy.radius + 8;
 
-    let distance = Math.hypot(dx, dy);
-
-    // Move toward the player until this enemy reaches its attack range.
-    if (distance < COMBAT_START_RANGE && distance > attackRange) {
-      const otherEntities = [
-        player,
-        ...enemies.filter((other) => other !== enemy)
-      ];
-
+    // Pursue only while the player remains visible and within detection range.
+    if (distance > attackRange) {
       enemy.move(dx, dy, level, otherEntities);
 
       dx = player.xpos - enemy.xpos;
