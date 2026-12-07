@@ -185,7 +185,7 @@ class DungeonView {
             this.drawRoom(room, geometry.positions[room.id], zoom);
         }
         for (const barrel of geometry.barrels || []) {
-            this.drawBarrel(barrel);
+            this.drawBarrel(barrel, "lower");
         }
         for (const enemy of enemies) {
             enemyView.draw(enemy);
@@ -193,22 +193,34 @@ class DungeonView {
         for (const arrow of arrows) {
             enemyView.drawArrow(arrow);
         }
-                for (const cobweb of geometry.cobwebs || []) {
+        playerView.drawShadow(player);
+        this.drawWalls(walls, true);
+        playerView.draw(
+            player,
+            playerController.isMoving,
+            playerController.facing,
+            playerController.isAttacking,
+            playerController.attackStartTime,
+            "lower"
+        );
+        this.drawWalls(walls);
+        for (const barrel of geometry.barrels || []) {
+            this.drawBarrel(barrel, "upper");
+        }
+        playerView.draw(
+            player,
+            playerController.isMoving,
+            playerController.facing,
+            playerController.isAttacking,
+            playerController.attackStartTime,
+            "upper"
+        );
+        this.drawSideWalls(walls);
+        for (const cobweb of geometry.cobwebs || []) {
             this.drawCobweb(cobweb);
         }
-        playerView.draw(player);
         for (const torch of geometry.torches || []) {
-            if (torch.side) {
-                this.drawTorch(torch);
-            }
-        }
-
-        this.drawWalls(walls, true);
-        this.drawWalls(walls);
-        for (const torch of geometry.torches || []) {
-            if (!torch.side) {
-                this.drawTorch(torch);
-            }
+            this.drawTorch(torch);
         }
         for (const chest of geometry.chests || []) {
             this.drawChest(chest);
@@ -385,12 +397,6 @@ class DungeonView {
     drawRoom(room, position, zoom) {
         this.drawFloorArea(position.x, position.y, room.width, room.height);
 
-        room.enemySpawnPoints.forEach((point) =>
-            this.drawMarker(point, position.x, position.y, "enemy", zoom)
-        );
-        room.specialSpawnPoints.forEach((point) =>
-            this.drawMarker(point, position.x, position.y, "special", zoom)
-        );
         if (room.minibossSpawnPoint) {
             const size = room.gridCellSize / 1.5;
             const interiorTile = chooseTile(
@@ -448,6 +454,13 @@ class DungeonView {
             );
             pop();
         }
+    }
+
+    drawSideWalls(walls) {
+        const sideWall = (wall) => /^(left|right|east|west|top-left|top-right|bottom-left|bottom-right|tunnel-left|tunnel-right|tunnel-join-(left|right)-(top|bottom))$/.test(wall.spriteSide);
+        const selectedWalls = walls.filter(sideWall);
+        this.drawWalls(selectedWalls, true);
+        this.drawWalls(selectedWalls, false);
     }
 
     assignWallShapes(walls, dungeon, geometry) {
@@ -520,27 +533,15 @@ class DungeonView {
         }
     }
 
-    drawMarker(point, roomX, roomY, type, zoom) {
-        const x = roomX + point.x;
-        const y = roomY + point.y;
-        if (type === "barrel") {
-            imageMode(CENTER);
-            const size = DungeonRooms.gridCellSize;
-            image(dungeonTileset, x, y, size, size, 0, 160, TILE_SIZE, TILE_SIZE);
-        } else {
-            const size = Math.max(8, Math.min(16, 12 / zoom));
-            noStroke();
-            const markerColor = type === "enemy"
-                ? color(251, 113, 133)
-                : type === "special"
-                    ? color(255, 221, 0)
-                    : color(192, 132, 252);
-            fill(markerColor);
-            circle(x, y, size);
-        }
-    }
-
-    drawBarrel(barrel) {
+    drawBarrel(barrel, part = "full") {
+        const sourceHeight = part === "full" ? TILE_SIZE : TILE_SIZE / 2;
+        const sourceY = barrel.spriteY + (part === "lower" ? TILE_SIZE / 2 : 0);
+        const destinationHeight = part === "full"
+            ? barrel.spriteSize
+            : barrel.spriteSize / 2;
+        const destinationY = part === "upper"
+            ? -barrel.spriteSize / 4
+            : part === "lower" ? barrel.spriteSize / 4 : 0;
         push();
         translate(
             barrel.spriteXpos + barrel.spriteSize / 2,
@@ -551,13 +552,13 @@ class DungeonView {
         image(
             dungeonTileset,
             0,
-            0,
+            destinationY,
             barrel.spriteSize,
-            barrel.spriteSize,
+            destinationHeight,
             barrel.spriteX,
-            barrel.spriteY,
+            sourceY,
             TILE_SIZE,
-            TILE_SIZE
+            sourceHeight
         );
         pop();
     }
@@ -598,16 +599,21 @@ class DungeonView {
     }
 
     drawCobweb(cobweb) {
+        const drawSize = cobweb.size * 0.8;
+        const drawX = cobweb.flipX
+            ? cobweb.x + cobweb.size - drawSize / 2
+            : cobweb.x + drawSize / 2;
+        const drawY = cobweb.y + drawSize / 2;
         push();
-        translate(cobweb.x + cobweb.size / 2, cobweb.y + cobweb.size / 2);
+        translate(drawX, drawY);
         scale(cobweb.flipX ? -1 : 1, 1);
         imageMode(CENTER);
         image(
             dungeonTileset,
             0,
             0,
-            cobweb.size,
-            cobweb.size,
+            drawSize,
+            drawSize,
             cobweb.sx,
             cobweb.sy,
             TILE_SIZE,
@@ -617,32 +623,37 @@ class DungeonView {
     }
 
     drawTorch(torch) {
+        const drawSize = torch.size * 0.8;
         const frame = torch.unlit
             ? 0
             : Math.floor((millis() + torch.animationOffset) / 160) % 4;
         const sourceX = torch.unlit ? 0 : 16 + frame * TILE_SIZE;
+        const sideOffset = (torch.size - drawSize) / 2;
+        const drawX = torch.side
+            ? torch.x + (torch.flipX ? sideOffset : -sideOffset)
+            : torch.x;
         push();
-        translate(torch.x, torch.y);
+        translate(drawX, torch.y);
         scale(torch.flipX ? -1 : 1, 1);
         if (!torch.unlit) {
             const pulse = (Math.sin((millis() + torch.animationOffset) / 1400) + 1) / 2;
-            const glowX = torch.side ? -torch.size * 0.35 : 0;
+            const glowX = torch.side ? -drawSize * 0.35 : 0;
             const glowY = -6;
             noStroke();
             fill(255, 76, 24, 4 + pulse * 3);
-            circle(glowX, glowY, torch.size * (1.9 + pulse * 0.45));
+            circle(glowX, glowY, drawSize * (1.9 + pulse * 0.45));
             fill(255, 112, 38, 7 + pulse * 4);
-            circle(glowX, glowY, torch.size * (1.3 + pulse * 0.3));
+            circle(glowX, glowY, drawSize * (1.3 + pulse * 0.3));
             fill(255, 168, 70, 11 + pulse * 6);
-            circle(glowX, glowY, torch.size * (0.8 + pulse * 0.18));
+            circle(glowX, glowY, drawSize * (0.8 + pulse * 0.18));
         }
         imageMode(CENTER);
         image(
             dungeonTileset,
             0,
             0,
-            torch.size,
-            torch.size,
+            drawSize,
+            drawSize,
             sourceX,
             torch.side ? 192 : 176,
             TILE_SIZE,

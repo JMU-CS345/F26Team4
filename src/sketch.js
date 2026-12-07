@@ -9,6 +9,7 @@ let seedInput;
 let enemies = [];
 let enemyView;
 let dungeonTileset;
+let mageSpriteSheets = {};
 let gameContainer;
 let combatController;
 
@@ -47,6 +48,29 @@ function windowResized() {
 
 function preload() {
   dungeonTileset = loadImage("assets/Dungeon_Tileset.png");
+  mageSpriteSheets = {
+    fire: loadMageSpriteSet("Fire_Mage_Sheets"),
+    ice: loadMageSpriteSet("Ice_Mage_Sheets"),
+    mind: loadMageSpriteSet("Mind_Mage_Sheets")
+  };
+}
+
+function loadMageSpriteSet(folder) {
+  const basePath = `assets/${folder}`;
+  return {
+    idle: loadImage(`${basePath}/idle_with_staff.png`),
+    walk: loadImage(`${basePath}/walk_with_staff.png`),
+    attack: loadImage(`${basePath}/cast_spell_with_staff.png`),
+    shadow: loadImage(`${basePath}/shadow_static.png`)
+  };
+}
+
+function createPlayerView(mageClass) {
+  const sheets = mageSpriteSheets[mageClass];
+  if (!sheets) {
+    throw new RangeError(`No sprite sheets are configured for mage type: ${mageClass}`);
+  }
+  return new PlayerView(sheets.idle, sheets.walk, sheets.attack, sheets.shadow);
 }
 
 function setupDungeon(seed = Date.now(), options = {}) {
@@ -418,8 +442,9 @@ function setupDungeon(seed = Date.now(), options = {}) {
     startPosition.x + startRoom.width / 2,
     startPosition.y + startRoom.height / 2
   );
+  player.speed = 3.2;
   playerController = new PlayerController(player);
-  playerView = new PlayerView();
+  playerView = createPlayerView(mageType);
   combatController = new CombatController();
   enemyView = new EnemyView();
   dungeonView = new DungeonView();
@@ -652,42 +677,6 @@ function keyPressed(event) {
   // Ignore keyboard repeat so holding Space doesn't chain attacks.
   if (event && event.repeat) return false;
 
-  // Only accept an attack during the player's turn.
-  if (enemyActionPending || (combatActive && !playerTurn)) {
-    return false;
-  }
-
-  const hit = combatController.playerAttack(player, enemies);
-  const enemyIsNearby = enemies.some((enemy) =>
-    enemy.isAlive &&
-    Math.hypot(player.xpos - enemy.xpos, player.ypos - enemy.ypos)
-      <= COMBAT_START_RANGE
-  );
-
-  // An out-of-range swing has no effect and won't start combat by itself.
-  if (!combatActive && !hit && !enemyIsNearby) {
-    return false;
-  }
-
-  combatActive = true;
-  playerTurn = false;
-  enemyActionPending = true;
-
-  // Give one enemy a turn after a brief pause.
-  setTimeout(() => {
-    if (gameState !== "game") {
-      enemyActionPending = false;
-      return;
-    }
-
-    combatController.enemyAttack(player, enemies, arrows);
-
-    if (arrows.length > 0) {
-      enemyTurnHasLaunchedProjectiles = true;
-    } else {
-      finishEnemyTurn();
-    }
-  }, ENEMY_TURN_DELAY);
-
+  playerController.attack(level);
   return false;
 }

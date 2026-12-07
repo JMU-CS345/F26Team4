@@ -79,12 +79,6 @@ class Barrel extends WorldObject {
         };
     }
 
-    onCollision(entity) {
-        if (entity instanceof Player) {
-            this.breakBarrel();
-        }
-    }
-
     breakBarrel() {
         if (this.broken) {
             return;
@@ -100,7 +94,7 @@ class Barrel extends WorldObject {
 
 class Chest extends WorldObject {
     constructor(centerX, centerY, spriteSize) {
-        const hitboxSize = 14;
+        const hitboxSize = spriteSize;
         super({
             name: "Chest",
             xpos: centerX - hitboxSize / 2,
