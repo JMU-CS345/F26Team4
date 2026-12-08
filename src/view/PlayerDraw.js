@@ -36,7 +36,7 @@ class PlayerView {
     const sheet = isAttacking
       ? this.attackSheet
       : isMoving ? this.walkSheet : this.idleSheet;
-    const frameDuration = isAttacking ? 120 : isMoving ? 120 : 320;
+    const frameDuration = isAttacking ? 80 : isMoving ? 120 : 320;
     const animationTime = isAttacking ? millis() - attackStartTime : millis();
     const elapsedFrames = Math.floor(animationTime / frameDuration);
     const frame = isAttacking

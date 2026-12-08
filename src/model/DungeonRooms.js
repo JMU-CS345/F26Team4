@@ -117,9 +117,6 @@ const ROOM_ASCII_LAYOUTS = Object.freeze({
     B: barrel
     b: chance of barrel
     o: chance of wall (one in three)
-    M: miniboss spawn point
-    C: chest
-    S: special
     */
     start: Object.freeze([
         "OOOTTOOO",
@@ -217,28 +214,28 @@ const ROOM_ASCII_LAYOUTS = Object.freeze({
     ]),
     c: Object.freeze([
         "OOTTOO",
-        "Ob--oO",
-        "T-C--T",
+        "O----O",
         "T----T",
-        "Ob--bO",
+        "T----T",
+        "O----O",
         "OOTTOO"
     ]),
     s: Object.freeze([
         "OOTTOO",
-        "Oo--bO",
-        "T-S--T",
+        "O----O",
         "T----T",
-        "O---oO",
+        "T----T",
+        "O----O",
         "OOTTOO"
     ]),
     s2: Object.freeze([
         "OOOTTOOO",
-        "Oob---oO",
-        "O-----bO",
-        "T--S---T",
+        "Ob-----O",
+        "O------O",
         "T------T",
-        "O-----bO",
-        "Ob----OO",
+        "T------T",
+        "O------O",
+        "Ob----bO",
         "OOOTTOOO"
     ]),
     mb: Object.freeze([
@@ -246,7 +243,7 @@ const ROOM_ASCII_LAYOUTS = Object.freeze({
         "O--------O",
         "O--------O",
         "O--------O",
-        "T---M----T",
+        "T--------T",
         "T--------T",
         "O--------O",
         "O--------O",
@@ -332,11 +329,15 @@ function parseRoomAscii(
     const walls = [];
     const enemySpawnPoints = [];
     const barrelSpawnPoints = [];
-    const specialSpawnPoints = [];
-    let chestSpawnPoint = null;
-    let minibossSpawnPoint = null;
+    const centerSpawnPoint = Object.freeze({
+        x: layout.width / 2,
+        y: layout.height / 2
+    });
+    const specialSpawnPoints = layout.type === "special" ? [centerSpawnPoint] : [];
+    const chestSpawnPoint = layout.type === "chest" ? centerSpawnPoint : null;
+    const minibossSpawnPoint = layout.type === "miniboss" ? centerSpawnPoint : null;
     const tunnelMarkerCounts = new Map();
-    const validTokens = new Set(["O", "o", "B", "b", "-", "T", "E", "e", "S", "C", "M"]);
+    const validTokens = new Set(["O", "o", "B", "b", "-", "T", "E", "e"]);
     let optionalBarrelIndex = 0;
     let optionalEnemyIndex = 0;
     let optionalWallIndex = 0;
@@ -459,27 +460,6 @@ function parseRoomAscii(
                     }));
                 }
                 optionalEnemyIndex += 1;
-            } else if (token === "S") {
-                specialSpawnPoints.push(Object.freeze({
-                    x: layout.width / 2,
-                    y: layout.height / 2
-                }));
-            } else if (token === "C") {
-                if (chestSpawnPoint) {
-                    throw new RangeError(`Room layout ${layout.name} can only define one chest spawn point`);
-                }
-                chestSpawnPoint = Object.freeze({
-                    x: layout.width / 2,
-                    y: layout.height / 2
-                });
-            } else if (token === "M") {
-                if (layout.type !== "miniboss" || minibossSpawnPoint) {
-                    throw new RangeError(`Room layout ${layout.name} can only define one miniboss spawn point`);
-                }
-                minibossSpawnPoint = Object.freeze({
-                    x: layout.width / 2,
-                    y: layout.height / 2
-                });
             }
         }
     }
@@ -497,21 +477,17 @@ function parseRoomAscii(
     if (layout.type === "enemy" && enemySpawnPoints.length < 1) {
         throw new RangeError(`Enemy room layout ${layout.name} must define at least one enemy spawn point`);
     }
-    if (layout.type === "chest" && !chestSpawnPoint) {
-        throw new RangeError(`Chest room layout ${layout.name} must define a chest spawn point`);
-    }
-    if (layout.type === "special" && specialSpawnPoints.length !== 1) {
-        throw new RangeError(`Special room layout ${layout.name} must define exactly one special spawn point`);
-    }
-    if (layout.type === "miniboss" && !minibossSpawnPoint) {
-        throw new RangeError(`Miniboss room layout ${layout.name} must define a miniboss spawn point`);
+    if (layout.type === "chest" && !chestSpawnPoint ||
+        layout.type === "special" && specialSpawnPoints.length !== 1 ||
+        layout.type === "miniboss" && !minibossSpawnPoint) {
+        throw new RangeError(`Room layout ${layout.name} must define its centered room object`);
     }
 
     // Pick wall cases from the floor cells around every wall.
     const wallCells = new Set(walls.map((wall) =>
         `${Math.round(wall.xpos / cellSize)},${Math.round(wall.ypos / cellSize)}`
     ));
-    const openTokens = new Set(["-", "o", "T", "B", "b", "E", "e", "S", "C", "M"]);
+    const openTokens = new Set(["-", "o", "T", "B", "b", "E", "e"]);
     for (const wall of walls) {
         if (!Number.isFinite(wall.xpos) || !Number.isFinite(wall.ypos)) continue;
         const gx = Math.round(wall.xpos / cellSize);
