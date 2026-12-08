@@ -34,11 +34,11 @@ _ A player can enter the dungeon, fight enemies in turn based combat, pick up ne
 
 **Known absences or reduced availability this sprint:** n/a
 
-**Points committed this sprint:** _
+**Points committed this sprint:** 36
 
 **Why this commitment is realistic:** *(Compare it to your velocity and capacity. If you are committing more than last sprint's velocity, explain why.)*
 
-_
+_It is slightly less than what we anticipated to do last sprint, which is due to the fact that this sprint is shorter (we do not have the extra week over Thanksgiving) and the fact that we are more focused on polishing, so we want to make sure that we do not start user stories that we can not finish. Also, we realized that we took on too much during the last sprint, but we have already made good progress on some of the features that we did not quite finish in the last sprint.
 
 ---
 
