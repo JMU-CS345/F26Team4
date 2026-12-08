@@ -21,16 +21,16 @@ const MAGE_CLASS_STATS = Object.freeze({
         spellPower: 15
     }),
     [MageClass.ICEMAGE]: Object.freeze({
-        health: 140,
-        maxHealth: 140,
+        health: 120,
+        maxHealth: 120,
         mana: 150,
         maxMana: 150,
         attackPower: 80,
         spellPower: 10
     }),
     [MageClass.MINDMAGE]: Object.freeze({
-        health: 80,
-        maxHealth: 80,
+        health: 90,
+        maxHealth: 90,
         mana: 120,
         maxMana: 120,
         attackPower: 70,
@@ -131,7 +131,10 @@ class Player extends Entity {
         }
 
         super({ name, ...stats, xpos, ypos });
+        this.collisionWidth = this.radius * 2 + 8;
+        this.collisionHeight = this.radius * 2;
         this.gold = 0;
+        this.keys = 0;
         this.mageClass = mageClass;
     }
 }

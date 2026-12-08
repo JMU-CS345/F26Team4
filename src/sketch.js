@@ -9,6 +9,11 @@ let seedInput;
 let enemies = [];
 let enemyView;
 let dungeonTileset;
+let bossIcon;
+let fountainTileset;
+let usedFountainTileset;
+let altarTileset;
+let usedAltarTileset;
 let mageSpriteSheets = {};
 let gameContainer;
 let combatController;
@@ -24,10 +29,17 @@ const ENEMY_TURN_DELAY = 200;
 
 let arrows = [];
 let enemyTurnHasLaunchedProjectiles = false;
+let statChangeSnapshot = null;
+let statChangePopups = [];
+const STAT_CHANGE_POPUP_DURATION = 1200;
 
 const ARROW_SPEED = 7;
 const ARROW_RADIUS = 4;
 const ARROW_DAMAGE = 3;
+const SPECIAL_ROOM_SPAWNERS = Object.freeze({
+  fountain: (centerX, centerY, size) => new Fountain(centerX, centerY, size),
+  altar: (centerX, centerY, size) => new Altar(centerX, centerY, size)
+});
 
 function getGameSize() {
   const viewportAspectRatio = windowWidth / windowHeight;
@@ -48,6 +60,11 @@ function windowResized() {
 
 function preload() {
   dungeonTileset = loadImage("assets/Dungeon_Tileset.png");
+  bossIcon = loadImage("assets/Boss_Icon.png");
+  fountainTileset = loadImage("assets/Speciel_Room/fountain.png");
+  usedFountainTileset = loadImage("assets/Speciel_Room/used_fountain.png");
+  altarTileset = loadImage("assets/Speciel_Room/alter.png");
+  usedAltarTileset = loadImage("assets/Speciel_Room/used_alter.png");
   mageSpriteSheets = {
     fire: loadMageSpriteSet("Fire_Mage_Sheets"),
     ice: loadMageSpriteSet("Ice_Mage_Sheets"),
@@ -73,6 +90,33 @@ function createPlayerView(mageClass) {
   return new PlayerView(sheets.idle, sheets.walk, sheets.attack, sheets.shadow);
 }
 
+function createSpecialRoomObjects(dungeonLayout, positions) {
+  const availableSpawnerTypes = Object.keys(SPECIAL_ROOM_SPAWNERS);
+  const specialRooms = dungeonLayout.rooms.filter((room) => room.type === "special");
+  const objects = [];
+
+  for (let index = specialRooms.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(Math.random() * (index + 1));
+    [specialRooms[index], specialRooms[swapIndex]] =
+      [specialRooms[swapIndex], specialRooms[index]];
+  }
+
+  for (const room of specialRooms) {
+    if (availableSpawnerTypes.length === 0) continue;
+
+    const spawnerIndex = Math.floor(Math.random() * availableSpawnerTypes.length);
+    const [spawnerType] = availableSpawnerTypes.splice(spawnerIndex, 1);
+    const position = positions[room.id];
+    objects.push(SPECIAL_ROOM_SPAWNERS[spawnerType](
+      position.x + room.width / 2,
+      position.y + room.height / 2,
+      DungeonRooms.gridCellSize * 2
+    ));
+  }
+
+  return objects;
+}
+
 function setupDungeon(seed = Date.now(), options = {}) {
   dungeonLayout = DungeonGenorator.generate({
     seed,
@@ -87,6 +131,7 @@ function setupDungeon(seed = Date.now(), options = {}) {
       y: room.gridPosition.y * DungeonRooms.placementGridCellSize
     }
   ]));
+  const specialRoomObjects = createSpecialRoomObjects(dungeonLayout, positions);
   const tunnels = [];
 
   for (const connection of dungeonLayout.connections) {
@@ -415,14 +460,15 @@ function setupDungeon(seed = Date.now(), options = {}) {
     const position = positions[room.id];
     const size = DungeonRooms.gridCellSize;
     return [new Chest(
-      position.x + room.chestSpawnPoint.x,
-      position.y + room.chestSpawnPoint.y,
+      position.x + room.width / 2,
+      position.y + room.height / 2,
       size
     )];
   });
   dungeonGeometry = {
     positions,
     tunnels,
+    specialRoomObjects,
     visibleWalls,
     barrels,
     chests,
@@ -431,7 +477,12 @@ function setupDungeon(seed = Date.now(), options = {}) {
     width,
     height
   };
-  level = new Level(width, height, [...worldWalls, ...barrels, ...chests]);
+  level = new Level(width, height, [
+    ...worldWalls,
+    ...barrels,
+    ...chests,
+    ...specialRoomObjects
+  ]);
 
   const startRoom = dungeonLayout.rooms[0];
   const startPosition = positions[startRoom.id];
@@ -442,6 +493,8 @@ function setupDungeon(seed = Date.now(), options = {}) {
     startPosition.x + startRoom.width / 2,
     startPosition.y + startRoom.height / 2
   );
+  statChangeSnapshot = null;
+  statChangePopups = [];
   player.speed = 3.2;
   playerController = new PlayerController(player);
   playerView = createPlayerView(mageType);
@@ -496,6 +549,7 @@ function drawDungeon() {
   playerController.update(level, enemies);
   updateEnemies();
   updateArrows();
+  updateStatChangePopups();
   background(37, 19, 26);
   dungeonView.draw(
     dungeonLayout,
@@ -506,7 +560,9 @@ function drawDungeon() {
     enemies,
     enemyView,
     arrows,
-    playerController.nearbyInteractable
+    playerController.nearbyInteractable,
+    playerController.specialRoomChoice,
+    statChangePopups
   );
 
   push();
@@ -520,25 +576,105 @@ function drawDungeon() {
   pop();
   OptionsButton.show()
 
-  fill(0, 0, 0);
-  textSize(15)
-  if (player.health >= 0) {
-    drawHealthBar(25, height - 30, 220, 22, player.health, player.maxHealth);
-    text("Health: " + player.health, 70, height - 20);
-  }
-  else {
-    drawHealthBar(25, height - 30, 220, 22, 0, player.maxHealth);
-    text("Health: 0", 70, height - 20);
-  }
+  const barWidth = Math.min(400, width - 50);
+  const healthBarX = 25;
+  const manaBarX = healthBarX;
+  const manaBarWidth = barWidth * 0.75;
+  const manaBarY = height - 30;
+  const barHeight = 30;
+  const healthBarY = manaBarY - barHeight - 5;
+  const currentHealth = Math.max(0, Math.round(player.health));
+  const currentMana = Math.max(0, Math.round(player.mana));
+  drawResourceCounters(healthBarY);
+  drawHealthBar(healthBarX, healthBarY, barWidth, barHeight, currentHealth, player.maxHealth);
+  drawManaBar(manaBarX, manaBarY, manaBarWidth, barHeight, currentMana, player.maxMana);
 
-  if (player.mana >= 0) {
-    drawManaBar(250, height - 30, 220, 22, player.mana, player.maxMana);
-    text("Mana: " + player.mana, 290, height - 20);
+  push();
+  textAlign(LEFT, CENTER);
+  textSize(16);
+  stroke(0);
+  strokeWeight(2);
+  fill(255);
+  text(`${currentHealth}/${Math.round(player.maxHealth)}`, healthBarX + 8, healthBarY + barHeight / 2);
+  text(`${currentMana}/${Math.round(player.maxMana)}`, manaBarX + 8, manaBarY + barHeight / 2);
+  pop();
+}
+
+
+
+function drawResourceCounters(healthBarY) {
+  const iconSize = 64;
+  const potionRowY = healthBarY - iconSize - 8;
+  const firstRowY = potionRowY - iconSize - 8;
+
+  push();
+  imageMode(CORNER);
+  textAlign(LEFT, CENTER);
+  textSize(20);
+  stroke(0);
+  strokeWeight(3);
+  fill(255);
+
+  const drawIconAndCount = (spriteX, spriteY, count, x, y) => {
+    image(
+      dungeonTileset,
+      x,
+      y,
+      iconSize,
+      iconSize,
+      spriteX,
+      spriteY,
+      16,
+      16
+    );
+    text(String(count), x + iconSize + 5, y + iconSize / 2 + 5);
+  };
+
+  drawIconAndCount(96, 128, player.gold || 0, 25, firstRowY);
+  drawIconAndCount(128, 128, player.keys || 0, 165, firstRowY);
+
+  drawIconAndCount(128, 144, inventory.get(HealPotion)?.count || 0, 25, potionRowY);
+  drawIconAndCount(112, 128, inventory.get(ManaPotion)?.count || 0, 165, potionRowY);
+
+  pop();
+}
+
+function readPlayerStatSnapshot() {
+  return {
+    health: player.health || 0,
+    mana: player.mana || 0,
+    gold: player.gold || 0,
+    keys: player.keys || 0,
+    healthPotions: inventory.get(HealPotion)?.count || 0,
+    manaPotions: inventory.get(ManaPotion)?.count || 0
+  };
+}
+
+function updateStatChangePopups() {
+  const currentStats = readPlayerStatSnapshot();
+  const now = millis();
+  if (statChangeSnapshot) {
+    const iconByStat = {
+      gold: { spriteX: 96, spriteY: 128 },
+      keys: { spriteX: 128, spriteY: 128 },
+      healthPotions: { spriteX: 128, spriteY: 144 },
+      manaPotions: { spriteX: 112, spriteY: 128 }
+    };
+    const changes = Object.keys(currentStats)
+      .map((stat) => ({
+        stat,
+        amount: Math.round(currentStats[stat] - statChangeSnapshot[stat]),
+        icon: iconByStat[stat] || null
+      }))
+      .filter((change) => change.amount !== 0);
+    if (changes.length > 0) {
+      statChangePopups.push({ createdAt: now, changes });
+    }
   }
-  else {
-    drawManaBar(250, height - 30, 220, 22, 0, player.maxMana);
-    text("Mana: 0", 290, height - 20);
-  }
+  statChangeSnapshot = currentStats;
+  statChangePopups = statChangePopups.filter((popup) =>
+    now - popup.createdAt < STAT_CHANGE_POPUP_DURATION
+  );
 }
 
 

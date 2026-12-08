@@ -94,7 +94,7 @@ class Barrel extends WorldObject {
 
 class Chest extends WorldObject {
     constructor(centerX, centerY, spriteSize) {
-        const hitboxSize = spriteSize;
+        const hitboxSize = spriteSize * 0.8;
         super({
             name: "Chest",
             xpos: centerX - hitboxSize / 2,
@@ -109,6 +109,7 @@ class Chest extends WorldObject {
         this.spriteYpos = centerY - spriteSize / 2;
         this.spriteSize = spriteSize;
         this.opened = false;
+        this.interactionRange = 5;
     }
 
     getInteractionPromptPosition() {
@@ -131,5 +132,107 @@ class Chest extends WorldObject {
         this.opened = true;
         this.interactable = false;
         this.spriteX = 16;
+    }
+}
+
+class Fountain extends WorldObject {
+    constructor(centerX, centerY, size) {
+        const spriteXpos = centerX - size / 2;
+        const spriteYpos = centerY - size / 2;
+        const hitboxY = spriteYpos + size / 2;
+        const hitboxWidth = size * 0.9;
+        super({
+            name: "Fountain",
+            xpos: centerX - hitboxWidth / 2,
+            ypos: hitboxY,
+            width: hitboxWidth,
+            height: size / 2,
+            collidable: true,
+            interactable: true
+        });
+        this.spriteXpos = spriteXpos;
+        this.spriteYpos = spriteYpos;
+        this.spriteSize = size;
+        this.frameWidth = 32;
+        this.frameHeight = 32;
+        this.frameCount = 8;
+        this.frameDuration = 180;
+        this.interactionRange = 5;
+        this.used = false;
+    }
+
+    getInteractionPromptPosition() {
+        return {
+            x: this.spriteXpos + this.spriteSize / 2,
+            y: this.spriteYpos - 10
+        };
+    }
+
+    restore(entity, resource) {
+        if (!(entity instanceof Player) || this.used) {
+            return false;
+        }
+        if (resource === "health") {
+            entity.heal(Math.ceil(entity.maxHealth / 3));
+        } else if (resource === "mana" && Number.isFinite(entity.mana)) {
+            entity.mana = Math.min(
+                entity.maxMana,
+                entity.mana + Math.ceil(entity.maxMana / 2)
+            );
+        } else {
+            return false;
+        }
+        this.used = true;
+        this.interactable = false;
+        return true;
+    }
+}
+
+class Altar extends WorldObject {
+    constructor(centerX, centerY, size) {
+        const spriteXpos = centerX - size / 2;
+        const spriteYpos = centerY - size / 2;
+        super({
+            name: "Altar",
+            xpos: spriteXpos,
+            ypos: spriteYpos + size / 2,
+            width: size,
+            height: size / 2,
+            collidable: true,
+            interactable: true
+        });
+        this.spriteXpos = spriteXpos;
+        this.spriteYpos = spriteYpos;
+        this.spriteSize = size;
+        this.frameWidth = 32;
+        this.frameHeight = 32;
+        this.frameCount = 2;
+        this.usedFrameCount = 12;
+        this.frameDuration = 220;
+        this.unusedFrameDuration = 440;
+        this.interactionRange = 5;
+        this.used = false;
+    }
+
+    getInteractionPromptPosition() {
+        return {
+            x: this.spriteXpos + this.spriteSize / 2,
+            y: this.spriteYpos - 10
+        };
+    }
+
+    sacrifice(entity) {
+        if (!(entity instanceof Player) || this.used) {
+            return false;
+        }
+
+        const damagePercent = 0.2 + Math.random() * 0.15;
+        const damage = Math.round(entity.maxHealth * damagePercent);
+        const goldReward = Math.round(25 + (damagePercent * 50));
+        entity.health = Math.max(0, Math.round(entity.health - damage));
+        entity.gold = Math.round((entity.gold || 0) + goldReward);
+        this.used = true;
+        this.interactable = false;
+        return { damage, goldReward };
     }
 }

@@ -6,11 +6,17 @@ class Level {
   }
 
   canOccupyCircle(x, y, radius, entity = null) {
+    const halfWidth = entity?.collisionWidth
+      ? entity.collisionWidth / 2
+      : radius;
+    const halfHeight = entity?.collisionHeight
+      ? entity.collisionHeight / 2
+      : radius;
     const outsideLevel =
-      x - radius < 0 ||
-      x + radius > this.width ||
-      y - radius < 0 ||
-      y + radius > this.height;
+      x - halfWidth < 0 ||
+      x + halfWidth > this.width ||
+      y - halfHeight < 0 ||
+      y + halfHeight > this.height;
 
     if (outsideLevel) {
       return false;
@@ -21,7 +27,13 @@ class Level {
       if (wall.collidable === false) {
         continue;
       }
-      if (!wall.collidesWithCircle(x, y, radius)) {
+      const overlapsWall = entity?.collisionWidth
+        ? x - halfWidth < wall.xpos + wall.width &&
+          x + halfWidth > wall.xpos &&
+          y - halfHeight < wall.ypos + wall.height &&
+          y + halfHeight > wall.ypos
+        : wall.collidesWithCircle(x, y, radius);
+      if (!overlapsWall) {
         continue;
       }
       blocked = true;
@@ -66,11 +78,18 @@ class Level {
     );
   }
 
-  getNearbyInteractable(x, y, radius) {
+  getNearbyInteractable(x, y, radius, entity = null) {
     let closest = null;
     let closestDistance = Infinity;
     for (const object of this.walls) {
-      if (!object.interactable || !object.collidesWithCircle(x, y, radius)) {
+      const interactionRange = object.interactionRange || 0;
+      const overlapsInteractionRange = entity?.collisionWidth
+        ? x - entity.collisionWidth / 2 - interactionRange < object.xpos + object.width &&
+          x + entity.collisionWidth / 2 + interactionRange > object.xpos &&
+          y - entity.collisionHeight / 2 - interactionRange < object.ypos + object.height &&
+          y + entity.collisionHeight / 2 + interactionRange > object.ypos
+        : object.collidesWithCircle(x, y, radius + interactionRange);
+      if (!object.interactable || !overlapsInteractionRange) {
         continue;
       }
       const dx = object.xpos + object.width / 2 - x;

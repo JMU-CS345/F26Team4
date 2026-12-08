@@ -1,11 +1,15 @@
 const GAME_MOVEMENT_KEYS = new Set();
 let GAME_INTERACT_REQUESTED = false;
+let SPECIAL_ROOM_CHOICE_REQUESTED = null;
 
 if (typeof window !== "undefined") {
   window.addEventListener("keydown", (event) => {
     const key = event.key.toLowerCase();
     if (key === "e" && !event.repeat && gameState === "game") {
       GAME_INTERACT_REQUESTED = true;
+    }
+    if (!event.repeat && gameState === "game" && ["1", "2", "3", "escape"].includes(key)) {
+      SPECIAL_ROOM_CHOICE_REQUESTED = key === "escape" ? "cancel" : Number(key);
     }
     if (["w", "a", "s", "d", "arrowup", "arrowleft", "arrowdown", "arrowright"].includes(key)) {
       GAME_MOVEMENT_KEYS.add(key);
@@ -17,6 +21,7 @@ if (typeof window !== "undefined") {
   window.addEventListener("blur", () => {
     GAME_MOVEMENT_KEYS.clear();
     GAME_INTERACT_REQUESTED = false;
+    SPECIAL_ROOM_CHOICE_REQUESTED = null;
   });
 }
 
@@ -24,15 +29,43 @@ class PlayerController {
   constructor(player) {
     this.player = player;
     this.nearbyInteractable = null;
+    this.specialRoomChoice = null;
     this.isMoving = false;
     this.facing = "down";
     this.isAttacking = false;
     this.attackStartTime = 0;
     this.attackEndTime = 0;
-    this.attackDuration = 480;
+    this.attackDuration = 320;
   }
 
   update(level, enemies = []) {
+    if (this.specialRoomChoice) {
+      this.isMoving = false;
+      GAME_INTERACT_REQUESTED = false;
+      const specialRoomObject = this.specialRoomChoice;
+      const leaveChoice = specialRoomObject instanceof Altar ? 2 : 3;
+      let consumed = false;
+      if (specialRoomObject instanceof Fountain && SPECIAL_ROOM_CHOICE_REQUESTED === 1) {
+        consumed = specialRoomObject.restore(this.player, "health");
+      } else if (specialRoomObject instanceof Fountain && SPECIAL_ROOM_CHOICE_REQUESTED === 2) {
+        consumed = specialRoomObject.restore(this.player, "mana");
+      } else if (specialRoomObject instanceof Altar && SPECIAL_ROOM_CHOICE_REQUESTED === 1) {
+        consumed = Boolean(specialRoomObject.sacrifice(this.player));
+      }
+
+      if (consumed) {
+        this.specialRoomChoice = null;
+        this.nearbyInteractable = null;
+      } else if (SPECIAL_ROOM_CHOICE_REQUESTED === leaveChoice || SPECIAL_ROOM_CHOICE_REQUESTED === "cancel") {
+        this.specialRoomChoice = null;
+      }
+      SPECIAL_ROOM_CHOICE_REQUESTED = null;
+      this.nearbyInteractable = this.specialRoomChoice || this.nearbyInteractable;
+      return;
+    }
+
+    SPECIAL_ROOM_CHOICE_REQUESTED = null;
+
     if (this.isAttacking && millis() >= this.attackEndTime) {
       this.isAttacking = false;
     }
@@ -76,15 +109,21 @@ class PlayerController {
     this.nearbyInteractable = level.getNearbyInteractable(
       this.player.xpos,
       this.player.ypos,
-      this.player.radius
+      this.player.radius,
+      this.player
     );
     if (GAME_INTERACT_REQUESTED) {
-      this.nearbyInteractable?.onInteract?.(this.player);
+      if (this.nearbyInteractable instanceof Fountain || this.nearbyInteractable instanceof Altar) {
+        this.specialRoomChoice = this.nearbyInteractable;
+      } else {
+        this.nearbyInteractable?.onInteract?.(this.player);
+      }
       GAME_INTERACT_REQUESTED = false;
       this.nearbyInteractable = level.getNearbyInteractable(
         this.player.xpos,
         this.player.ypos,
-        this.player.radius
+        this.player.radius,
+        this.player
       );
     }
   }
