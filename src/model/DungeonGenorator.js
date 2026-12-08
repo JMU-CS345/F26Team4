@@ -1,8 +1,9 @@
 const DEFAULT_DUNGEON_ROOM_COUNT = 10;
-const GENERATED_ROOM_TYPES = Object.freeze(["enemy", "chest", "special"]);
+const GENERATED_ROOM_TYPES = Object.freeze(["enemy", "chest", "lockedChest", "special"]);
 const GENERATED_ROOM_TYPE_COUNTS = Object.freeze({
     enemy: 4,
     chest: 2,
+    lockedChest: 1,
     special: 2
 });
 const MAX_SEED_ATTEMPTS = 20;
@@ -144,6 +145,9 @@ function samePosition(first, second) {
 }
 
 function canConnectRoomTypes(firstType, secondType) {
+    if (secondType === "lockedChest") {
+        return !["chest", "miniboss"].includes(firstType);
+    }
     return !(NON_ADJACENT_ROOM_TYPES.has(firstType) &&
         NON_ADJACENT_ROOM_TYPES.has(secondType));
 }

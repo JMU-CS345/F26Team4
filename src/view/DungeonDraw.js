@@ -243,7 +243,7 @@ class DungeonView {
             if (specialRoomChoice) {
                 this.drawSpecialRoomChoices(specialRoomChoice);
             } else {
-                this.drawInteractionPrompt(nearbyInteractable);
+                this.drawInteractionPrompt(nearbyInteractable, player);
             }
         }
         this.drawStatChangePopups(player, playerView, statChangePopups);
@@ -354,13 +354,14 @@ class DungeonView {
                 text("?", iconX, iconY);
             } else if (room.type === "chest" || room.chestSpawnPoint) {
                 imageMode(CENTER);
+                const chestSpriteX = room.type === "lockedChest" ? 32 : 0;
                 image(
                     dungeonTileset,
                     iconX,
                     iconY,
                     roomIconSize,
                     roomIconSize,
-                    0,
+                    chestSpriteX,
                     208,
                     TILE_SIZE,
                     TILE_SIZE
@@ -690,21 +691,41 @@ class DungeonView {
         pop();
     }
 
-    drawInteractionPrompt(object) {
+    drawInteractionPrompt(object, player) {
         const position = object.getInteractionPromptPosition
             ? object.getInteractionPromptPosition()
             : { x: object.xpos + object.width / 2, y: object.ypos - 10 };
         push();
+        const isLockedChest = object instanceof LockedChest;
+        const promptWidth = 16;
+        const keySize = 28;
+        const promptGap = 3;
+        const groupWidth = promptWidth + (isLockedChest ? promptGap + keySize : 0);
+        const promptCenterOffset = isLockedChest ? 2 : 0;
+        const promptX = position.x - groupWidth / 2 + promptCenterOffset;
         rectMode(CORNER);
         stroke(255);
         strokeWeight(1);
         fill(22, 15, 28, 235);
-        rect(position.x - 8, position.y - 8, 16, 16);
+        rect(promptX, position.y - 8, promptWidth, 16);
         noStroke();
         fill(255);
         textAlign(CENTER, CENTER);
         textSize(6);
-        text("E", position.x, position.y + 0.5);
+        text("E", promptX + promptWidth / 2, position.y + 0.5);
+        if (isLockedChest) {
+            imageMode(CORNER);
+            const keyX = promptX + promptWidth + promptGap;
+            const keyY = position.y - 14;
+            image(dungeonTileset, keyX, keyY, keySize, keySize, 128, 128, 16, 16);
+            if ((player?.keys || 0) < 1) {
+                noStroke();
+                fill(220, 50, 50);
+                textAlign(CENTER, CENTER);
+                textSize(15);
+                text("X", keyX + keySize / 2, keyY + keySize / 2 + 1);
+            }
+        }
         pop();
     }
 
@@ -778,19 +799,18 @@ class DungeonView {
                     const label = `${sign}${amount}`;
                     text(label, player.xpos - textWidth(label) / 2, lineY);
                 } else {
-                    const signWidth = textWidth(sign);
-                    const amountText = String(amount);
+                    const amountText = `${sign}${amount}`;
                     const amountWidth = textWidth(amountText);
-                    const fullWidth = signWidth + 3 + iconSize + 3 + amountWidth;
+                    const fullWidth = amountWidth + 3 + iconSize;
                     const startX = player.xpos - fullWidth / 2;
-                    text(sign, startX, lineY);
+                    text(amountText, startX, lineY);
                     noStroke();
                     tint(255, alpha);
                     imageMode(CORNER);
                     image(
                         dungeonTileset,
-                        startX + signWidth + 3,
-                        lineY - iconSize / 2 - 2,
+                        startX + amountWidth + 3,
+                        lineY - iconSize / 2,
                         iconSize,
                         iconSize,
                         change.icon.spriteX,
@@ -799,10 +819,6 @@ class DungeonView {
                         TILE_SIZE
                     );
                     noTint();
-                    stroke(0, 0, 0, alpha);
-                    strokeWeight(2);
-                    fill(color[0], color[1], color[2], alpha);
-                    text(amountText, startX + signWidth + 3 + iconSize + 3, lineY);
                 }
                 pop();
             });

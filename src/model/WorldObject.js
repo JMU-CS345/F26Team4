@@ -93,7 +93,7 @@ class Barrel extends WorldObject {
 }
 
 class Chest extends WorldObject {
-    constructor(centerX, centerY, spriteSize) {
+    constructor(centerX, centerY, spriteSize, locked = false) {
         const hitboxSize = spriteSize * 0.8;
         super({
             name: "Chest",
@@ -103,12 +103,13 @@ class Chest extends WorldObject {
             height: hitboxSize,
             interactable: true
         });
-        this.spriteX = 0;
+        this.spriteX = locked ? 32 : 0;
         this.spriteY = 208;
         this.spriteXpos = centerX - spriteSize / 2;
         this.spriteYpos = centerY - spriteSize / 2;
         this.spriteSize = spriteSize;
         this.opened = false;
+        this.locked = locked;
         this.interactionRange = 5;
     }
 
@@ -121,8 +122,16 @@ class Chest extends WorldObject {
 
     onInteract(entity) {
         if (entity instanceof Player) {
+            if (this.locked) {
+                if ((entity.keys || 0) < 1) {
+                    return false;
+                }
+                entity.keys -= 1;
+            }
             this.chestOpen();
+            return true;
         }
+        return false;
     }
 
     chestOpen() {
@@ -131,7 +140,13 @@ class Chest extends WorldObject {
         }
         this.opened = true;
         this.interactable = false;
-        this.spriteX = 16;
+        this.spriteX = this.locked ? 48 : 16;
+    }
+}
+
+class LockedChest extends Chest {
+    constructor(centerX, centerY, spriteSize) {
+        super(centerX, centerY, spriteSize, true);
     }
 }
 

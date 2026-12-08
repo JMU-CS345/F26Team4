@@ -459,7 +459,8 @@ function setupDungeon(seed = Date.now(), options = {}) {
     }
     const position = positions[room.id];
     const size = DungeonRooms.gridCellSize;
-    return [new Chest(
+    const ChestType = room.type === "lockedChest" ? LockedChest : Chest;
+    return [new ChestType(
       position.x + room.width / 2,
       position.y + room.height / 2,
       size
@@ -501,6 +502,8 @@ function setupDungeon(seed = Date.now(), options = {}) {
   combatController = new CombatController();
   enemyView = new EnemyView();
   dungeonView = new DungeonView();
+
+  player.keys = 1;
 
   // Create enemies at the spawn points defined in each dungeon room.
   const enemyTypes = [
