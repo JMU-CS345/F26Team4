@@ -24,7 +24,7 @@ let combatActive = false;
 let playerTurn = false;
 let enemyActionPending = false;
 
-const COMBAT_START_RANGE = 300;
+const COMBAT_START_RANGE = 300; // Unused while enemy aggro range is disabled.
 const ENEMY_TURN_DELAY = 200;
 
 let arrows = [];
@@ -690,39 +690,43 @@ function updateEnemies() {
   for (const enemy of enemies) {
     if (!enemy.isAlive) continue;
 
-    let dx = player.xpos - enemy.xpos;
-    let dy = player.ypos - enemy.ypos;
-    let distance = Math.hypot(dx, dy);
-    const canSeePlayer = distance <= COMBAT_START_RANGE &&
-      level.hasLineOfSight(enemy.xpos, enemy.ypos, player.xpos, player.ypos);
-    const otherEntities = [
-      player,
-      ...enemies.filter((other) => other !== enemy)
-    ];
+    // Enemy movement and aggro-range detection are disabled.
+    // let dx = player.xpos - enemy.xpos;
+    // let dy = player.ypos - enemy.ypos;
+    const distance = Math.hypot(
+      player.xpos - enemy.xpos,
+      player.ypos - enemy.ypos
+    );
+    // const canSeePlayer = distance <= COMBAT_START_RANGE &&
+    //   level.hasLineOfSight(enemy.xpos, enemy.ypos, player.xpos, player.ypos);
+    // const otherEntities = [
+    //   player,
+    //   ...enemies.filter((other) => other !== enemy)
+    // ];
 
-    if (!canSeePlayer) {
-      dx = enemy.spawnX - enemy.xpos;
-      dy = enemy.spawnY - enemy.ypos;
-      distance = Math.hypot(dx, dy);
+    // if (!canSeePlayer) {
+    //   dx = enemy.spawnX - enemy.xpos;
+    //   dy = enemy.spawnY - enemy.ypos;
+    //   distance = Math.hypot(dx, dy);
 
-      if (distance > 0.5) {
-        enemy.move(dx, dy, level, otherEntities);
-      }
-      continue;
-    }
+    //   if (distance > 0.5) {
+    //     enemy.move(dx, dy, level, otherEntities);
+    //   }
+    //   continue;
+    // }
 
     const attackRange = enemy.attackType === "ranged"
       ? enemy.attackRange
       : player.radius + enemy.radius + 8;
 
     // Pursue only while the player remains visible and within detection range.
-    if (distance > attackRange) {
-      enemy.move(dx, dy, level, otherEntities);
+    // if (distance > attackRange) {
+    //   enemy.move(dx, dy, level, otherEntities);
 
-      dx = player.xpos - enemy.xpos;
-      dy = player.ypos - enemy.ypos;
-      distance = Math.hypot(dx, dy);
-    }
+    //   dx = player.xpos - enemy.xpos;
+    //   dy = player.ypos - enemy.ypos;
+    //   distance = Math.hypot(dx, dy);
+    // }
 
     if (distance <= attackRange) {
       enemiesReadyToAttack.push(enemy);

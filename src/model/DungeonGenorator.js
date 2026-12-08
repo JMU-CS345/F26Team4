@@ -2,12 +2,13 @@ const DEFAULT_DUNGEON_ROOM_COUNT = 10;
 const GENERATED_ROOM_TYPES = Object.freeze(["enemy", "chest", "lockedChest", "special"]);
 const GENERATED_ROOM_TYPE_COUNTS = Object.freeze({
     enemy: 4,
-    chest: 2,
-    lockedChest: 1,
+    chest: 1,
+    lockedChest: 2,
     special: 2
 });
 const MAX_SEED_ATTEMPTS = 20;
 const NON_ADJACENT_ROOM_TYPES = new Set(["chest", "special"]);
+const LOCKED_CHEST_BLOCKED_NEIGHBORS = new Set(["chest", "lockedChest", "miniboss"]);
 const OPPOSITE_ROOM_SIDE = Object.freeze({
     north: "south",
     east: "west",
@@ -47,7 +48,11 @@ function createRoomTypes(random) {
     );
     const firstRoomType = generatedTypes.splice(generatedTypes.indexOf("chest"), 1)[0];
     const remainingTypes = shuffleWithSeededRandom(generatedTypes, random);
-    const secondRoomIndex = remainingTypes.findIndex((type) => type !== "special");
+    // The start room has a single tunnel and the chest room cannot connect to a
+    // locked chest or a special room, so the second room must be an enemy room.
+    const secondRoomIndex = remainingTypes.findIndex((type) =>
+        type !== "special" && type !== "lockedChest"
+    );
     const secondRoomType = remainingTypes.splice(secondRoomIndex, 1)[0];
     return [
         "start",
@@ -145,8 +150,9 @@ function samePosition(first, second) {
 }
 
 function canConnectRoomTypes(firstType, secondType) {
-    if (secondType === "lockedChest") {
-        return !["chest", "miniboss"].includes(firstType);
+    if (firstType === "lockedChest" || secondType === "lockedChest") {
+        const otherType = firstType === "lockedChest" ? secondType : firstType;
+        return !LOCKED_CHEST_BLOCKED_NEIGHBORS.has(otherType);
     }
     return !(NON_ADJACENT_ROOM_TYPES.has(firstType) &&
         NON_ADJACENT_ROOM_TYPES.has(secondType));

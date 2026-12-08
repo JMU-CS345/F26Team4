@@ -11,7 +11,6 @@ class EnemyView {
       this.drawOtherEnemy(enemy);
     }
 
-    this.drawHealthBar(enemy);
     pop();
   }
 
@@ -145,21 +144,5 @@ class EnemyView {
     triangle(12, 0, 5, -4, 5, 4);
 
     pop();
-  }
-
-  drawHealthBar(enemy) {
-    const barWidth = 36;
-    const barHeight = 5;
-    const healthRatio = enemy.maxHealth > 0
-      ? constrain(enemy.health / enemy.maxHealth, 0, 1)
-      : 0;
-    const barX = enemy.xpos - barWidth / 2;
-    const barY = enemy.ypos - enemy.radius - 13;
-
-    fill(50);
-    rect(barX, barY, barWidth, barHeight);
-
-    fill(40, 220, 70);
-    rect(barX, barY, barWidth * healthRatio, barHeight);
   }
 }

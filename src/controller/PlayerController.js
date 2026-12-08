@@ -92,6 +92,11 @@ class PlayerController {
     if (held("w", 87) || held("arrowup", UP_ARROW)) dy -= 1;
     if (held("s", 83) || held("arrowdown", DOWN_ARROW)) dy += 1;
 
+    // Cardinal movement only: holding two directions moves along one axis.
+    if (dx !== 0 && dy !== 0) {
+      dx = 0;
+    }
+
     if (dx !== 0 || dy !== 0) {
       if (Math.abs(dx) > Math.abs(dy)) {
         this.facing = dx < 0 ? "left" : "right";

@@ -7,16 +7,17 @@ class EnemyController {
     }
 
     update(enemies, player, level) {
-        for (const enemy of enemies) {
-            if (!enemy.isAlive) continue;
+        // Enemy movement and aggro range are disabled.
+        // for (const enemy of enemies) {
+        //     if (!enemy.isAlive) continue;
 
-            const dx = player.xpos - enemy.xpos;
-            const dy = player.ypos - enemy.ypos;
-            const distance = Math.hypot(dx, dy);
-            const stoppingDistance = enemy.radius + player.radius + enemy.speed;
-            if (distance > this.detectionRange || distance <= stoppingDistance) continue;
+        //     const dx = player.xpos - enemy.xpos;
+        //     const dy = player.ypos - enemy.ypos;
+        //     const distance = Math.hypot(dx, dy);
+        //     const stoppingDistance = enemy.radius + player.radius + enemy.speed;
+        //     if (distance > this.detectionRange || distance <= stoppingDistance) continue;
 
-            enemy.move(dx, dy, level);
-        }
+        //     enemy.move(dx, dy, level);
+        // }
     }
 }
