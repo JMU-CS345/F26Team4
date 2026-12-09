@@ -190,35 +190,35 @@ class EnemyView {
   drawBurningEffect(enemy) {
     const x = enemy.xpos;
     const y = enemy.ypos;
-    const flameOffsets = [-13, -7, 0, 7, 13];
+    const offsets = [-16, -11, -6, 0, 6, 11, 16];
 
     push();
     noStroke();
 
-    // Warm glow around the burning enemy.
-    fill(255, 90, 0, 65);
-    ellipse(x, y, 42, 42);
+    // Glowing aura makes the effect visible against the dungeon floor.
+    fill(255, 75, 0, 75);
+    ellipse(x, y, 46, 46);
 
-    for (let index = 0; index < flameOffsets.length; index += 1) {
-      const flicker = Math.sin(frameCount * 0.35 + index * 1.8);
-      const flameX = x + flameOffsets[index];
-      const flameBaseY = y + 12;
-      const flameHeight = 12 + (flicker + 1) * 4;
+    for (let index = 0; index < offsets.length; index += 1) {
+      const flicker = Math.sin(frameCount * 0.22 + index * 1.7);
+      const flameX = x + offsets[index];
+      const baseY = y + 10;
+      const height = 15 + (flicker + 1) * 5;
 
-      // Outer orange flame.
-      fill(255, 95 + index * 8, 0, 230);
+      // Orange flame.
+      fill(255, 90 + index * 5, 0, 235);
       triangle(
-        flameX, flameBaseY - flameHeight,
-        flameX - 5, flameBaseY,
-        flameX + 5, flameBaseY
+        flameX, baseY - height,
+        flameX - 5, baseY + 2,
+        flameX + 5, baseY + 2
       );
 
-      // Bright inner flame.
-      fill(255, 220, 55, 235);
+      // Yellow center.
+      fill(255, 220, 55, 245);
       triangle(
-        flameX, flameBaseY - flameHeight * 0.55,
-        flameX - 2.5, flameBaseY,
-        flameX + 2.5, flameBaseY
+        flameX, baseY - height * 0.55,
+        flameX - 2.5, baseY,
+        flameX + 2.5, baseY
       );
     }
 

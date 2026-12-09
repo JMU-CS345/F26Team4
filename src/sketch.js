@@ -790,9 +790,9 @@ function drawCombatStatus() {
 
   const panelWidth = Math.min(290, width - 16);
   const x = width - panelWidth - 8;
-  const y = 8;
   const lineHeight = 19;
-  const panelHeight = 72 + roomEnemies.length * lineHeight;
+  const panelHeight = 82 + roomEnemies.length * lineHeight + (player.frostWard ? lineHeight : 0);
+  const y = Math.max(8, height - panelHeight - 12);
 
   push();
   noStroke();
@@ -805,8 +805,9 @@ function drawCombatStatus() {
   text(playerTurn ? "Your turn" : "Enemy turn", x + 10, y + 8);
 
   textSize(12);
-  text("Space: attack   H: health potion   M: mana potion", x + 10, y + 29);
-  text("1: class spell", x + 10, y + 46);
+  text("Space: attack   H: heal", x + 10, y + 29);
+text("M: mana   1: spell", x + 10, y + 46);
+
 
   let rowY = y + 68;
   for (const enemy of roomEnemies) {
