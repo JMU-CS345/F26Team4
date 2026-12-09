@@ -604,6 +604,7 @@ function drawDungeon() {
     playerController.specialRoomChoice,
     statChangePopups
   );
+  drawCombatStatus();
 
   push();
   noStroke();
@@ -637,6 +638,55 @@ function drawDungeon() {
   fill(255);
   text(`${currentHealth}/${Math.round(player.maxHealth)}`, healthBarX + 8, healthBarY + barHeight / 2);
   text(`${currentMana}/${Math.round(player.maxMana)}`, manaBarX + 8, manaBarY + barHeight / 2);
+  pop();
+}
+
+function drawCombatStatus() {
+  if (!combatActive || activeCombatRoomId === null) return;
+
+  const roomEnemies = enemies.filter(
+    (enemy) => enemy.roomId === activeCombatRoomId && enemy.isAlive
+  );
+
+  const panelWidth = Math.min(290, width - 16);
+  const x = width - panelWidth - 8;
+  const y = 8;
+  const lineHeight = 19;
+  const panelHeight = 72 + roomEnemies.length * lineHeight;
+
+  push();
+  noStroke();
+  fill(17, 23, 34, 225);
+  rect(x, y, panelWidth, panelHeight, 6);
+
+  fill(255);
+  textAlign(LEFT, TOP);
+  textSize(14);
+  text(playerTurn ? "Your turn" : "Enemy turn", x + 10, y + 8);
+
+  textSize(12);
+  text("Space: attack   H: health potion   M: mana potion", x + 10, y + 29);
+  text("1: class spell", x + 10, y + 46);
+
+  let rowY = y + 68;
+  for (const enemy of roomEnemies) {
+    const effects = [];
+    if (enemy.burnTurns > 0) effects.push(`burning: ${enemy.burnTurns}`);
+    if (enemy.skipNextTurn) effects.push("mind-locked");
+
+    const status = effects.length > 0 ? ` (${effects.join(", ")})` : "";
+    text(
+      `${enemy.name}: ${Math.ceil(enemy.health)}/${enemy.maxHealth}${status}`,
+      x + 10,
+      rowY
+    );
+    rowY += lineHeight;
+  }
+
+  if (player.frostWard) {
+    text("Frost Ward ready", x + 10, rowY);
+  }
+
   pop();
 }
 
