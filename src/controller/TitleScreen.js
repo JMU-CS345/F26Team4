@@ -51,7 +51,7 @@ function setup() {
     const menuButtonWidth = Math.min(180, width - 32);
     startButton = createButton("START GAME").parent(gameContainer);
     startButton.size(menuButtonWidth, 40);
-    startButton.position((width - menuButtonWidth) / 2, height * 0.58);
+    startButton.position((width - menuButtonWidth) / 2, height * 0.58); //.58
     startButton.style("background-color", color(52, 235, 113));
     startButton.style("font-family", "Georgia")
     startButton.style('border-radius', '8px');
@@ -177,7 +177,7 @@ function setup() {
     seedEntryInput.hide();
 
     deathButton = createButton("Main Menu");
-    deathButton.position((width / 2) + 25);
+    deathButton.position((width / 2) + 75, height * 0.55);
     deathButton.size(150, 75);
     deathButton.style("background-color", color(92, 176, 255));
     deathButton.style("font-family", "Georgia")
@@ -190,7 +190,19 @@ function setup() {
     });
     deathButton.hide();
 
+
+    inventoryOpen = createButton("INVENTORY");
+    inventoryOpen.size(width / 10, height / 20);
+    inventoryOpen.position(0, inventoryOpen.height * 2);
+    inventoryOpen.style("background-color", color(210, 247, 232));
+    inventoryOpen.style("font-family", "Georgia")
+    inventoryOpen.style('border-radius', '8px'); 
+    inventoryOpen.style('cursor', 'pointer');
+    inventoryOpen.hide();
+
 }
+
+   
 
 function layoutGameUI() {
     if (!startButton) {
