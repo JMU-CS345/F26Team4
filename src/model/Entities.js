@@ -73,14 +73,17 @@ class Entity {
         health,
         mana,
         attackPower,
+        meleePower = 0,
         spellPower,
+        magicPower = 0,
         xpos = 0,
         ypos = 0,
         radius = 15,
         speed = 3,
         critChance = 20,
         attackType = "melee",
-        attackRange
+        attackRange,
+        defense = 0
     }) {
         this.name = name;
         this.xpos = xpos;
@@ -94,10 +97,13 @@ class Entity {
             this.maxMana = mana;
         }
         this.attackPower = attackPower;
+        this.meleePower = meleePower;
         this.spellPower = spellPower;
+        this.magicPower = magicPower;
         this.critChance = critChance;
         this.attackType = attackType;
         this.attackRange = attackRange;
+        this.defense = defense;
     }
 
     move(dx, dy, level, otherEntities = []) {
@@ -108,18 +114,33 @@ class Entity {
         return this.health > 0;
     }
 
-    attack(target, power = this.attackPower) {
+    attack(target, power = this.attackPower + this.meleePower) {
         return target.takeDamage(power);
     }
 
     takeDamage(amount) {
-        this.health = Math.max(0, this.health - amount);
+        this.health = Math.max(0, this.health - (amount - amount * this.defense / 100));
         return this.health;
     }
 
     heal(amount) {
         this.health = Math.min(this.maxHealth, this.health + amount);
         return this.health;
+    }
+
+    updateStats() {
+        let slot = inventory.get(Melee);
+        if (slot != null) {
+            this.meleePower = slot.getDamage();
+        }
+        slot = inventory.get(Magic);
+        if (slot != null) {
+            this.magicPower = slot.getDamage();
+        }
+        slot = inventory.get(Armor);
+        if (slot != null) {
+            this.defense = slot.getDefense;
+        }
     }
 }
 
@@ -135,6 +156,8 @@ class Player extends Entity {
         this.collisionHeight = this.radius * 2;
         this.gold = 0;
         this.keys = 0;
+        this.healthPotion = 0;
+        this.manaPotion = 0;
         this.mageClass = mageClass;
     }
 }

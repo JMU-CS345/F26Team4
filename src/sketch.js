@@ -636,8 +636,8 @@ function drawResourceCounters(healthBarY) {
   drawIconAndCount(96, 128, player.gold || 0, 25, firstRowY);
   drawIconAndCount(128, 128, player.keys || 0, 165, firstRowY);
 
-  drawIconAndCount(128, 144, inventory.get(HealPotion)?.count || 0, 25, potionRowY);
-  drawIconAndCount(112, 128, inventory.get(ManaPotion)?.count || 0, 165, potionRowY);
+  drawIconAndCount(128, 144, player.healthPotion || 0, 25, potionRowY);
+  drawIconAndCount(112, 128, player.manaPotion || 0, 165, potionRowY);
 
   pop();
 }
@@ -648,8 +648,8 @@ function readPlayerStatSnapshot() {
     mana: player.mana || 0,
     gold: player.gold || 0,
     keys: player.keys || 0,
-    healthPotions: inventory.get(HealPotion)?.count || 0,
-    manaPotions: inventory.get(ManaPotion)?.count || 0
+    healthPotions: player.healthPotion || 0,
+    manaPotions: player.manaPotion || 0
   };
 }
 
