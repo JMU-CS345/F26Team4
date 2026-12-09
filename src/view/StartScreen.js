@@ -100,7 +100,7 @@ function selectMage(type, seed = Date.now()) {
         setupDungeon(seed);
         //player = new Player(mageType, "Mage", 100, 100);
         playerController = new PlayerController(player);
-        playerView = new PlayerView();
+        playerView = createPlayerView(mageType);
         enemyView = new EnemyView();
         dungeonView = new DungeonView();
         startButton.hide();

@@ -1,11 +1,15 @@
 const GAME_MOVEMENT_KEYS = new Set();
 let GAME_INTERACT_REQUESTED = false;
+let SPECIAL_ROOM_CHOICE_REQUESTED = null;
 
 if (typeof window !== "undefined") {
   window.addEventListener("keydown", (event) => {
     const key = event.key.toLowerCase();
     if (key === "e" && !event.repeat && gameState === "game") {
       GAME_INTERACT_REQUESTED = true;
+    }
+    if (!event.repeat && gameState === "game" && ["1", "2", "3", "escape"].includes(key)) {
+      SPECIAL_ROOM_CHOICE_REQUESTED = key === "escape" ? "cancel" : Number(key);
     }
     if (["w", "a", "s", "d", "arrowup", "arrowleft", "arrowdown", "arrowright"].includes(key)) {
       GAME_MOVEMENT_KEYS.add(key);
@@ -17,6 +21,7 @@ if (typeof window !== "undefined") {
   window.addEventListener("blur", () => {
     GAME_MOVEMENT_KEYS.clear();
     GAME_INTERACT_REQUESTED = false;
+    SPECIAL_ROOM_CHOICE_REQUESTED = null;
   });
 }
 
@@ -24,9 +29,52 @@ class PlayerController {
   constructor(player) {
     this.player = player;
     this.nearbyInteractable = null;
+    this.specialRoomChoice = null;
+    this.isMoving = false;
+    this.facing = "down";
+    this.isAttacking = false;
+    this.attackStartTime = 0;
+    this.attackEndTime = 0;
+    this.attackDuration = 320;
   }
 
   update(level, enemies = []) {
+    if (this.specialRoomChoice) {
+      this.isMoving = false;
+      GAME_INTERACT_REQUESTED = false;
+      const specialRoomObject = this.specialRoomChoice;
+      const leaveChoice = specialRoomObject instanceof Altar ? 2 : 3;
+      let consumed = false;
+      if (specialRoomObject instanceof Fountain && SPECIAL_ROOM_CHOICE_REQUESTED === 1) {
+        consumed = specialRoomObject.restore(this.player, "health");
+      } else if (specialRoomObject instanceof Fountain && SPECIAL_ROOM_CHOICE_REQUESTED === 2) {
+        consumed = specialRoomObject.restore(this.player, "mana");
+      } else if (specialRoomObject instanceof Altar && SPECIAL_ROOM_CHOICE_REQUESTED === 1) {
+        consumed = Boolean(specialRoomObject.sacrifice(this.player));
+      }
+
+      if (consumed) {
+        this.specialRoomChoice = null;
+        this.nearbyInteractable = null;
+      } else if (SPECIAL_ROOM_CHOICE_REQUESTED === leaveChoice || SPECIAL_ROOM_CHOICE_REQUESTED === "cancel") {
+        this.specialRoomChoice = null;
+      }
+      SPECIAL_ROOM_CHOICE_REQUESTED = null;
+      this.nearbyInteractable = this.specialRoomChoice || this.nearbyInteractable;
+      return;
+    }
+
+    SPECIAL_ROOM_CHOICE_REQUESTED = null;
+
+    if (this.isAttacking && millis() >= this.attackEndTime) {
+      this.isAttacking = false;
+    }
+
+    if (this.isAttacking) {
+      this.isMoving = false;
+      return;
+    }
+
     let dx = 0;
     let dy = 0;
 
@@ -44,22 +92,89 @@ class PlayerController {
     if (held("w", 87) || held("arrowup", UP_ARROW)) dy -= 1;
     if (held("s", 83) || held("arrowdown", DOWN_ARROW)) dy += 1;
 
+    if (dx !== 0 || dy !== 0) {
+      if (Math.abs(dx) > Math.abs(dy)) {
+        this.facing = dx < 0 ? "left" : "right";
+      } else {
+        this.facing = dy < 0 ? "up" : "down";
+      }
+    }
+
     // Enemies can follow the player into narrow tunnels. Keep them from
     // blocking the only route between rooms; walls still stop the player.
+    const previousX = this.player.xpos;
+    const previousY = this.player.ypos;
     this.player.move(dx, dy, level);
+    this.isMoving = this.player.xpos !== previousX || this.player.ypos !== previousY;
     this.nearbyInteractable = level.getNearbyInteractable(
       this.player.xpos,
       this.player.ypos,
-      this.player.radius
+      this.player.radius,
+      this.player
     );
     if (GAME_INTERACT_REQUESTED) {
-      this.nearbyInteractable?.onInteract?.(this.player);
+      if (this.nearbyInteractable instanceof Fountain || this.nearbyInteractable instanceof Altar) {
+        this.specialRoomChoice = this.nearbyInteractable;
+      } else {
+        this.nearbyInteractable?.onInteract?.(this.player);
+      }
       GAME_INTERACT_REQUESTED = false;
       this.nearbyInteractable = level.getNearbyInteractable(
         this.player.xpos,
         this.player.ypos,
-        this.player.radius
+        this.player.radius,
+        this.player
       );
     }
+  }
+
+  attack(level) {
+    if (this.isAttacking) return false;
+
+    this.attackStartTime = millis();
+    this.attackEndTime = this.attackStartTime + this.attackDuration;
+    this.isAttacking = true;
+    this.isMoving = false;
+
+    const reach = 30;
+    const width = 30;
+    const start = this.player.radius - 3;
+    const attackBox = {
+      x: this.player.xpos - width / 2,
+      y: this.player.ypos - width / 2,
+      width,
+      height: reach
+    };
+
+    if (this.facing === "up") {
+      attackBox.y = this.player.ypos - start - reach;
+    } else if (this.facing === "down") {
+      attackBox.y = this.player.ypos + start;
+    } else if (this.facing === "left") {
+      attackBox.x = this.player.xpos - start - reach;
+      attackBox.y = this.player.ypos - width / 2;
+      attackBox.width = reach;
+      attackBox.height = width;
+    } else {
+      attackBox.x = this.player.xpos + start;
+      attackBox.y = this.player.ypos - width / 2;
+      attackBox.width = reach;
+      attackBox.height = width;
+    }
+
+    let brokeBarrel = false;
+    for (const object of level.walls) {
+      if (!(object instanceof Barrel) || object.broken) continue;
+      const overlaps = attackBox.x < object.xpos + object.width &&
+        attackBox.x + attackBox.width > object.xpos &&
+        attackBox.y < object.ypos + object.height &&
+        attackBox.y + attackBox.height > object.ypos;
+      if (overlaps) {
+        object.breakBarrel();
+        brokeBarrel = true;
+      }
+    }
+
+    return brokeBarrel;
   }
 }

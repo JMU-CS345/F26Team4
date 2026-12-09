@@ -115,7 +115,7 @@ class DungeonView {
         this.wallShapeGeometry = null;
     }
 
-    draw(dungeon, geometry, player, playerView, walls, enemies, enemyView, arrows = [], nearbyInteractable = null) {
+    draw(dungeon, geometry, player, playerView, walls, enemies, enemyView, arrows = [], nearbyInteractable = null, specialRoomChoice = null, statChangePopups = []) {
         if (!dungeon || !Array.isArray(dungeon.rooms) || dungeon.rooms.length < 2 ||
             !Array.isArray(enemies) || !enemyView || !Array.isArray(dungeon.connections) ||
             !geometry || !geometry.positions || !Array.isArray(geometry.tunnels) ||
@@ -185,7 +185,7 @@ class DungeonView {
             this.drawRoom(room, geometry.positions[room.id], zoom);
         }
         for (const barrel of geometry.barrels || []) {
-            this.drawBarrel(barrel);
+            this.drawBarrel(barrel, "lower");
         }
         for (const enemy of enemies) {
             enemyView.draw(enemy);
@@ -193,29 +193,60 @@ class DungeonView {
         for (const arrow of arrows) {
             enemyView.drawArrow(arrow);
         }
-                for (const cobweb of geometry.cobwebs || []) {
-            this.drawCobweb(cobweb);
-        }
-        playerView.draw(player);
-        for (const torch of geometry.torches || []) {
-            if (torch.side) {
-                this.drawTorch(torch);
-            }
-        }
-
+        playerView.drawShadow(player);
         this.drawWalls(walls, true);
+        playerView.draw(
+            player,
+            playerController.isMoving,
+            playerController.facing,
+            playerController.isAttacking,
+            playerController.attackStartTime,
+            "lower"
+        );
         this.drawWalls(walls);
-        for (const torch of geometry.torches || []) {
-            if (!torch.side) {
-                this.drawTorch(torch);
-            }
+        for (const barrel of geometry.barrels || []) {
+            this.drawBarrel(barrel, "upper");
         }
         for (const chest of geometry.chests || []) {
             this.drawChest(chest);
         }
-        if (nearbyInteractable) {
-            this.drawInteractionPrompt(nearbyInteractable);
+        for (const object of geometry.specialRoomObjects || []) {
+            if (object instanceof Fountain) {
+                this.drawFountain(object, "lower");
+            } else if (object instanceof Altar) {
+                this.drawAltar(object, "lower");
+            }
         }
+        playerView.draw(
+            player,
+            playerController.isMoving,
+            playerController.facing,
+            playerController.isAttacking,
+            playerController.attackStartTime,
+            "upper"
+        );
+        for (const object of geometry.specialRoomObjects || []) {
+            if (object instanceof Fountain) {
+                this.drawFountain(object, "upper");
+            } else if (object instanceof Altar) {
+                this.drawAltar(object, "upper");
+            }
+        }
+        this.drawSideWalls(walls);
+        for (const cobweb of geometry.cobwebs || []) {
+            this.drawCobweb(cobweb);
+        }
+        for (const torch of geometry.torches || []) {
+            this.drawTorch(torch);
+        }
+        if (nearbyInteractable) {
+            if (specialRoomChoice) {
+                this.drawSpecialRoomChoices(specialRoomChoice);
+            } else {
+                this.drawInteractionPrompt(nearbyInteractable);
+            }
+        }
+        this.drawStatChangePopups(player, playerView, statChangePopups);
 
         pop();
 
@@ -303,6 +334,41 @@ class DungeonView {
             );
         }
 
+        const roomIconSize = 14;
+        for (const room of dungeon.rooms) {
+            if (!this.exploredRoomIds.has(room.id)) {
+                continue;
+            }
+            const position = geometry.positions[room.id];
+            const iconX = mapX + (position.x + room.width / 2) * mapScale;
+            const iconY = mapY + (position.y + room.height / 2) * mapScale;
+            if (room.type === "miniboss" || room.minibossSpawnPoint) {
+                imageMode(CENTER);
+                image(bossIcon, iconX, iconY, roomIconSize, roomIconSize);
+            } else if (room.type === "special") {
+                textAlign(CENTER, CENTER);
+                textSize(10);
+                stroke(17, 23, 34);
+                strokeWeight(2);
+                fill(255);
+                text("?", iconX, iconY);
+            } else if (room.type === "chest" || room.chestSpawnPoint) {
+                imageMode(CENTER);
+                image(
+                    dungeonTileset,
+                    iconX,
+                    iconY,
+                    roomIconSize,
+                    roomIconSize,
+                    0,
+                    208,
+                    TILE_SIZE,
+                    TILE_SIZE
+                );
+            }
+        }
+
+        noStroke();
         const playerRoomPosition = geometry.positions[cameraRoom.id];
         fill(0, 100, 255);
         circle(
@@ -385,23 +451,19 @@ class DungeonView {
     drawRoom(room, position, zoom) {
         this.drawFloorArea(position.x, position.y, room.width, room.height);
 
-        room.enemySpawnPoints.forEach((point) =>
-            this.drawMarker(point, position.x, position.y, "enemy", zoom)
-        );
-        room.specialSpawnPoints.forEach((point) =>
-            this.drawMarker(point, position.x, position.y, "special", zoom)
-        );
-        if (room.minibossSpawnPoint) {
+        if (room.type === "miniboss") {
             const size = room.gridCellSize / 1.5;
+            const centerX = position.x + room.width / 2;
+            const centerY = position.y + room.height / 2;
             const interiorTile = chooseTile(
                 WALL_TILES.interior,
-                position.x + room.minibossSpawnPoint.x,
-                position.y + room.minibossSpawnPoint.y
+                centerX,
+                centerY
             );
             image(
                 dungeonTileset,
-                position.x + room.minibossSpawnPoint.x - size / 2,
-                position.y + room.minibossSpawnPoint.y - size / 2,
+                centerX - size / 2,
+                centerY - size / 2,
                 size, size,
                 interiorTile.sx, interiorTile.sy, TILE_SIZE, TILE_SIZE
             );
@@ -448,6 +510,14 @@ class DungeonView {
             );
             pop();
         }
+    }
+
+    drawSideWalls(walls) {
+        // Corner joins stay in the regular wall pass, behind the player's upper half.
+        const sideWall = (wall) => /^(left|right|east|west|tunnel-left|tunnel-right)$/.test(wall.spriteSide);
+        const selectedWalls = walls.filter(sideWall);
+        this.drawWalls(selectedWalls, true);
+        this.drawWalls(selectedWalls, false);
     }
 
     assignWallShapes(walls, dungeon, geometry) {
@@ -520,27 +590,16 @@ class DungeonView {
         }
     }
 
-    drawMarker(point, roomX, roomY, type, zoom) {
-        const x = roomX + point.x;
-        const y = roomY + point.y;
-        if (type === "barrel") {
-            imageMode(CENTER);
-            const size = DungeonRooms.gridCellSize;
-            image(dungeonTileset, x, y, size, size, 0, 160, TILE_SIZE, TILE_SIZE);
-        } else {
-            const size = Math.max(8, Math.min(16, 12 / zoom));
-            noStroke();
-            const markerColor = type === "enemy"
-                ? color(251, 113, 133)
-                : type === "special"
-                    ? color(255, 221, 0)
-                    : color(192, 132, 252);
-            fill(markerColor);
-            circle(x, y, size);
-        }
-    }
-
-    drawBarrel(barrel) {
+    drawBarrel(barrel, part = "full") {
+        const drawSize = barrel.spriteSize * 0.9;
+        const sourceHeight = part === "full" ? TILE_SIZE : TILE_SIZE / 2;
+        const sourceY = barrel.spriteY + (part === "lower" ? TILE_SIZE / 2 : 0);
+        const destinationHeight = part === "full"
+            ? drawSize
+            : drawSize / 2;
+        const destinationY = part === "upper"
+            ? -drawSize / 4
+            : part === "lower" ? drawSize / 4 : 0;
         push();
         translate(
             barrel.spriteXpos + barrel.spriteSize / 2,
@@ -551,13 +610,65 @@ class DungeonView {
         image(
             dungeonTileset,
             0,
-            0,
-            barrel.spriteSize,
-            barrel.spriteSize,
+            destinationY,
+            drawSize,
+            destinationHeight,
             barrel.spriteX,
-            barrel.spriteY,
+            sourceY,
             TILE_SIZE,
-            TILE_SIZE
+            sourceHeight
+        );
+        pop();
+    }
+
+    drawFountain(fountain, part = "full") {
+        const frame = fountain.used
+            ? 0
+            : Math.floor(millis() / fountain.frameDuration) % fountain.frameCount;
+        const sheet = fountain.used ? usedFountainTileset : fountainTileset;
+        const sourceY = part === "lower" ? fountain.frameHeight / 2 : 0;
+        const destinationY = fountain.spriteYpos + fountain.spriteSize *
+            (part === "lower" ? 0.75 : part === "upper" ? 0.25 : 0.5);
+        const drawHeight = part === "full" ? fountain.spriteSize : fountain.spriteSize / 2;
+        push();
+        imageMode(CENTER);
+        image(
+            sheet,
+            fountain.spriteXpos + fountain.spriteSize / 2,
+            destinationY,
+            fountain.spriteSize,
+            drawHeight,
+            frame * fountain.frameWidth,
+            sourceY,
+            fountain.frameWidth,
+            part === "full" ? fountain.frameHeight : fountain.frameHeight / 2
+        );
+        pop();
+    }
+
+    drawAltar(altar, part = "full") {
+        const frameCount = altar.used ? altar.usedFrameCount : altar.frameCount;
+        const frameDuration = altar.used
+            ? altar.frameDuration
+            : altar.unusedFrameDuration;
+        const frame = Math.floor(millis() / frameDuration) % frameCount;
+        const sheet = altar.used ? usedAltarTileset : altarTileset;
+        const sourceY = part === "lower" ? altar.frameHeight / 2 : 0;
+        const destinationY = altar.spriteYpos + altar.spriteSize *
+            (part === "lower" ? 0.75 : part === "upper" ? 0.25 : 0.5);
+        const drawHeight = part === "full" ? altar.spriteSize : altar.spriteSize / 2;
+        push();
+        imageMode(CENTER);
+        image(
+            sheet,
+            altar.spriteXpos + altar.spriteSize / 2,
+            destinationY,
+            altar.spriteSize,
+            drawHeight,
+            frame * altar.frameWidth,
+            sourceY,
+            altar.frameWidth,
+            part === "full" ? altar.frameHeight : altar.frameHeight / 2
         );
         pop();
     }
@@ -585,29 +696,137 @@ class DungeonView {
             : { x: object.xpos + object.width / 2, y: object.ypos - 10 };
         push();
         rectMode(CORNER);
-        stroke(252, 218, 114);
+        stroke(255);
         strokeWeight(1);
         fill(22, 15, 28, 235);
         rect(position.x - 8, position.y - 8, 16, 16);
         noStroke();
-        fill(255, 244, 195);
+        fill(255);
         textAlign(CENTER, CENTER);
         textSize(6);
         text("E", position.x, position.y + 0.5);
         pop();
     }
 
-    drawCobweb(cobweb) {
+    drawSpecialRoomChoices(object) {
+        const position = object.getInteractionPromptPosition();
+        const choices = object instanceof Altar
+            ? ["1  Sacrifice Health", "2  Leave"]
+            : ["1  Restore Health", "2  Restore Mana", "3  Leave"];
+        const textPadding = 5;
         push();
-        translate(cobweb.x + cobweb.size / 2, cobweb.y + cobweb.size / 2);
+        textSize(7);
+        const panelWidth = Math.max(
+            112,
+            ...choices.map((choice) => textWidth(choice) + textPadding * 2)
+        );
+        const panelHeight = choices.length === 3 ? 48 : 34;
+        const rowGap = 15;
+        const panelX = position.x - panelWidth / 2;
+        const panelY = position.y - panelHeight - 2;
+        rectMode(CORNER);
+        stroke(255);
+        strokeWeight(1);
+        fill(22, 15, 28, 240);
+        rect(panelX, panelY, panelWidth, panelHeight);
+        noStroke();
+        fill(255);
+        textAlign(LEFT, CENTER);
+        textSize(7);
+        choices.forEach((choice, index) => {
+            text(choice, panelX + textPadding, panelY + 9 + index * rowGap);
+        });
+        pop();
+    }
+
+    drawStatChangePopups(player, playerView, popups) {
+        const now = millis();
+        const activePopups = popups.filter((popup) =>
+            now - popup.createdAt < STAT_CHANGE_POPUP_DURATION
+        );
+        let stackedLineCount = 0;
+        const lineHeight = 22;
+        const iconSize = 20;
+
+        for (let popupIndex = activePopups.length - 1; popupIndex >= 0; popupIndex -= 1) {
+            const popup = activePopups[popupIndex];
+            const age = now - popup.createdAt;
+            const progress = age / STAT_CHANGE_POPUP_DURATION;
+            const alpha = 255 * (1 - progress);
+            const rise = progress * 18;
+
+            popup.changes.forEach((change, changeIndex) => {
+                const amount = Math.abs(change.amount);
+                const sign = change.amount > 0 ? "+" : "-";
+                const lineY = player.ypos - playerView.spriteSize / 2 + 4 - rise -
+                    (stackedLineCount + changeIndex) * lineHeight;
+                let color = [255, 255, 255];
+                if (change.stat === "health") {
+                    color = change.amount > 0 ? [80, 240, 110] : [255, 75, 75];
+                } else if (change.stat === "mana") {
+                    color = [80, 175, 255];
+                }
+
+                push();
+                textSize(10);
+                textAlign(LEFT, CENTER);
+                stroke(0, 0, 0, alpha);
+                strokeWeight(2);
+                fill(color[0], color[1], color[2], alpha);
+
+                if (!change.icon) {
+                    const label = `${sign}${amount}`;
+                    text(label, player.xpos - textWidth(label) / 2, lineY);
+                } else {
+                    const signWidth = textWidth(sign);
+                    const amountText = String(amount);
+                    const amountWidth = textWidth(amountText);
+                    const fullWidth = signWidth + 3 + iconSize + 3 + amountWidth;
+                    const startX = player.xpos - fullWidth / 2;
+                    text(sign, startX, lineY);
+                    noStroke();
+                    tint(255, alpha);
+                    imageMode(CORNER);
+                    image(
+                        dungeonTileset,
+                        startX + signWidth + 3,
+                        lineY - iconSize / 2 - 2,
+                        iconSize,
+                        iconSize,
+                        change.icon.spriteX,
+                        change.icon.spriteY,
+                        TILE_SIZE,
+                        TILE_SIZE
+                    );
+                    noTint();
+                    stroke(0, 0, 0, alpha);
+                    strokeWeight(2);
+                    fill(color[0], color[1], color[2], alpha);
+                    text(amountText, startX + signWidth + 3 + iconSize + 3, lineY);
+                }
+                pop();
+            });
+
+            stackedLineCount += popup.changes.length;
+        }
+    }
+
+    drawCobweb(cobweb) {
+        const drawSize = cobweb.size * 0.8;
+        const drawX = cobweb.flipX
+            ? cobweb.x + cobweb.size - drawSize / 2
+            : cobweb.x + drawSize / 2;
+        const drawY = cobweb.y + drawSize / 2;
+        push();
+        translate(drawX, drawY);
         scale(cobweb.flipX ? -1 : 1, 1);
         imageMode(CENTER);
         image(
             dungeonTileset,
             0,
             0,
-            cobweb.size,
-            cobweb.size,
+            drawSize,
+            drawSize,
             cobweb.sx,
             cobweb.sy,
             TILE_SIZE,
@@ -617,32 +836,37 @@ class DungeonView {
     }
 
     drawTorch(torch) {
+        const drawSize = torch.size * 0.8;
         const frame = torch.unlit
             ? 0
             : Math.floor((millis() + torch.animationOffset) / 160) % 4;
         const sourceX = torch.unlit ? 0 : 16 + frame * TILE_SIZE;
+        const sideOffset = (torch.size - drawSize) / 2;
+        const drawX = torch.side
+            ? torch.x + (torch.flipX ? sideOffset : -sideOffset)
+            : torch.x;
         push();
-        translate(torch.x, torch.y);
+        translate(drawX, torch.y);
         scale(torch.flipX ? -1 : 1, 1);
         if (!torch.unlit) {
             const pulse = (Math.sin((millis() + torch.animationOffset) / 1400) + 1) / 2;
-            const glowX = torch.side ? -torch.size * 0.35 : 0;
+            const glowX = torch.side ? -drawSize * 0.35 : 0;
             const glowY = -6;
             noStroke();
             fill(255, 76, 24, 4 + pulse * 3);
-            circle(glowX, glowY, torch.size * (1.9 + pulse * 0.45));
+            circle(glowX, glowY, drawSize * (1.9 + pulse * 0.45));
             fill(255, 112, 38, 7 + pulse * 4);
-            circle(glowX, glowY, torch.size * (1.3 + pulse * 0.3));
+            circle(glowX, glowY, drawSize * (1.3 + pulse * 0.3));
             fill(255, 168, 70, 11 + pulse * 6);
-            circle(glowX, glowY, torch.size * (0.8 + pulse * 0.18));
+            circle(glowX, glowY, drawSize * (0.8 + pulse * 0.18));
         }
         imageMode(CENTER);
         image(
             dungeonTileset,
             0,
             0,
-            torch.size,
-            torch.size,
+            drawSize,
+            drawSize,
             sourceX,
             torch.side ? 192 : 176,
             TILE_SIZE,
