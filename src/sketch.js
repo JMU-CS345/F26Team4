@@ -27,6 +27,9 @@ const GAME_ASPECT_RATIO = 16 / 9;
 let combatActive = false;
 let playerTurn = false;
 let enemyActionPending = false;
+let enemyTurnQueue = [];
+let activeEnemyTurn = null;
+let enemyTurnPhase = "";
 
 const COMBAT_START_RANGE = 300;
 const ENEMY_TURN_DELAY = 200;
@@ -729,6 +732,7 @@ function drawDungeon() {
   reportEnemyRoomEntry();
   updateEnemies();
   updateArrows();
+  updateEnemyTurnAnimation();
   updateStatChangePopups();
   background(37, 19, 26);
   dungeonView.draw(
@@ -967,6 +971,9 @@ function updateArrows() {
 function finishEnemyTurn() {
   enemyActionPending = false;
   enemyTurnHasLaunchedProjectiles = false;
+  enemyTurnQueue = [];
+  activeEnemyTurn = null;
+  enemyTurnPhase = "";
 
   if (player.health <= 0) {
     playerTurn = false;
@@ -1046,46 +1053,113 @@ function castCombatSpell() {
   }
 
   return true;
-}
-
-function beginEnemyTurn() {
-  const roomEnemies = enemies.filter(
-    (enemy) => enemy.roomId === activeCombatRoomId && enemy.isAlive
-  );
-
-  if (roomEnemies.length === 0) {
-    finishEnemyTurn();
-    return;
   }
 
-  for (const enemy of roomEnemies) {
-  if (enemy.burnTurns <= 0) continue;
-
-  const burnDamage = Math.ceil(player.spellPower / 3);
-  enemy.takeDamage(burnDamage);
-  enemy.burnTurns -= 1;
-
-  console.log(
-    enemy.burnTurns > 0
-      ? `${enemy.name} is still burning and takes ${burnDamage} damage.`
-      : `${enemy.name} takes ${burnDamage} burn damage. The flames go out.`
+  function beginEnemyTurn() {
+    const roomEnemies = enemies.filter(
+      (enemy) => enemy.roomId === activeCombatRoomId && enemy.isAlive
     );
+
+    if (roomEnemies.length === 0) {
+      finishEnemyTurn();
+      return;
+    }
+
+    for (const enemy of roomEnemies) {
+      if (enemy.burnTurns <= 0) continue;
+
+      const burnDamage = Math.ceil(player.spellPower / 3);
+      enemy.takeDamage(burnDamage);
+      enemy.burnTurns -= 1;
+
+      console.log(
+        enemy.burnTurns > 0
+          ? `${enemy.name} is still burning and takes ${burnDamage} damage.`
+          : `${enemy.name} takes ${burnDamage} burn damage. The flames go out.`
+      );
+    }
+
+    if (roomEnemies.every((enemy) => !enemy.isAlive)) {
+      finishEnemyTurn();
+      return;
+    }
+
+    playerTurn = false;
+    enemyActionPending = true;
+    enemyTurnQueue = roomEnemies.filter((enemy) => enemy.isAlive);
+    activeEnemyTurn = null;
+    enemyTurnPhase = "";
   }
 
-  if (roomEnemies.every((enemy) => !enemy.isAlive)) {
+
+  function updateEnemyTurnAnimation() {
+  if (!enemyActionPending) return;
+
+  const now = millis();
+
+  if (enemyTurnPhase === "attack") {
+    if (now < activeEnemyTurn.attackAnimationUntil) return;
+
+    activeEnemyTurn = null;
+    enemyTurnPhase = "";
+  }
+
+  // Let each ranged projectile finish before the next enemy acts.
+  if (arrows.length > 0) return;
+
+  while (!activeEnemyTurn && enemyTurnQueue.length > 0) {
+    const enemy = enemyTurnQueue.shift();
+    if (!enemy.isAlive) continue;
+
+    if (enemy.skipNextTurn) {
+      enemy.skipNextTurn = false;
+      continue;
+    }
+
+    if (enemy.attackType === "ranged") {
+      combatController.enemyAttack(player, [enemy], arrows, level);
+      return;
+    }
+
+    activeEnemyTurn = enemy;
+    enemy.turnMoveFrames = 0;
+    enemyTurnPhase = "move";
+  }
+
+  if (!activeEnemyTurn) {
     finishEnemyTurn();
     return;
   }
 
-  playerTurn = false;
-  enemyActionPending = true;
-  combatController.enemyAttack(player, roomEnemies, arrows, level);
+  const enemy = activeEnemyTurn;
+  const dx = player.xpos - enemy.xpos;
+  const dy = player.ypos - enemy.ypos;
+  const distance = Math.hypot(dx, dy);
+  const meleeRange = player.radius + enemy.radius + 8;
 
-  if (arrows.length > 0) {
-    enemyTurnHasLaunchedProjectiles = true;
-  } else {
-    finishEnemyTurn();
+  if (distance <= meleeRange) {
+    enemy.attackDirection = Math.atan2(dy, dx);
+    enemy.attack(player);
+    enemy.attackAnimationUntil = now + 260;
+    enemyTurnPhase = "attack";
+    return;
   }
+
+  // Stop trying after a short time if a wall or another enemy blocks the path.
+  if (enemy.turnMoveFrames >= 90) {
+    activeEnemyTurn = null;
+    enemyTurnPhase = "";
+    return;
+  }
+
+  const originalSpeed = enemy.speed;
+  enemy.speed = 2.2;
+  enemy.move(dx, dy, level, [
+    player,
+    ...enemies.filter((other) => other !== enemy && other.isAlive)
+  ]);
+  enemy.speed = originalSpeed;
+  enemy.turnMoveFrames += 1;
 }
 
 function keyPressed(event) {

@@ -15,6 +15,10 @@ class EnemyView {
       this.drawBurningEffect(enemy);
     }
 
+    if (enemy.attackAnimationUntil > millis()) {
+      this.drawMeleeAttackEffect(enemy);
+    }
+  
     this.drawHealthBar(enemy);
     pop();
   }
@@ -221,6 +225,21 @@ class EnemyView {
         flameX + 2.5, baseY
       );
     }
+
+    pop();
+  }
+
+
+  drawMeleeAttackEffect(enemy) {
+    push();
+    translate(enemy.xpos, enemy.ypos);
+    rotate(enemy.attackDirection || 0);
+
+    noFill();
+    stroke(255, 235, 130, 230);
+    strokeWeight(5);
+    line(5, -10, 25, 0);
+    line(5, 10, 25, 0);
 
     pop();
   }
