@@ -136,6 +136,15 @@ class Player extends Entity {
         this.gold = 0;
         this.keys = 0;
         this.mageClass = mageClass;
+        this.frostWard = false;
+    }
+
+    takeDamage(amount) {
+        if (this.frostWard) {
+            this.frostWard = false;
+            return this.health;
+        }
+        return super.takeDamage(amount);
     }
 }
 

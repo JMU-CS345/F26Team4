@@ -795,28 +795,90 @@ function finishEnemyTurn() {
   }
 }
 
-function keyPressed(event) {
-  if (gameState !== "game") return true;
+function useCombatPotion(potionType) {
+  const potion = inventory.get(potionType);
+  if (!potion || potion.count <= 0) return false;
 
-  const pressedKey = event ? event.key : key;
-  if (pressedKey !== " " && keyCode !== 32) return true;
-  if (event && event.repeat) return false;
-
-  if (!combatActive) {
-    playerController.attack(level);
+  if (potionType === HealPotion) {
+    if (player.health >= player.maxHealth) return false;
+    player.heal(potion.increase);
+  } else if (potionType === ManaPotion) {
+    if (player.mana >= player.maxMana) return false;
+    player.mana = Math.min(player.maxMana, player.mana + potion.increase);
+  } else {
     return false;
   }
 
-  if (!playerTurn || enemyActionPending || activeCombatRoomId === null) {
-    return false;
-  }
+  potion.count -= 1;
+  return true;
+}
 
+function castCombatSpell() {
   const roomEnemies = enemies.filter(
-    (enemy) => enemy.roomId === activeCombatRoomId
+    (enemy) => enemy.roomId === activeCombatRoomId && enemy.isAlive
+  );
+  if (roomEnemies.length === 0) return false;
+
+  const target = roomEnemies
+    .map((enemy) => ({
+      enemy,
+      distance: Math.hypot(
+        player.xpos - enemy.xpos,
+        player.ypos - enemy.ypos
+      )
+    }))
+    .sort((a, b) => a.distance - b.distance)[0].enemy;
+
+  const manaCost = player.mageClass === MageClass.MINDMAGE ? 18 : 20;
+  if (player.mana < manaCost) {
+    console.log("Not enough mana to cast your spell.");
+    return false;
+  }
+
+  player.mana -= manaCost;
+
+  if (player.mageClass === MageClass.FIREMAGE) {
+    target.takeDamage(player.spellPower);
+    target.burnTurns = 2;
+    console.log(`${target.name} is burning.`);
+  } else if (player.mageClass === MageClass.MINDMAGE) {
+    target.takeDamage(Math.ceil(player.spellPower / 2));
+    target.skipNextTurn = Math.random() < 0.5;
+    console.log(
+      target.skipNextTurn
+        ? `${target.name} forgot its next move!`
+        : `${target.name} resisted the mind spell.`
+    );
+  } else if (player.mageClass === MageClass.ICEMAGE) {
+    player.frostWard = true;
+    console.log("Frost Ward will block the next hit.");
+  }
+
+  return true;
+}
+
+function beginEnemyTurn() {
+  const roomEnemies = enemies.filter(
+    (enemy) => enemy.roomId === activeCombatRoomId && enemy.isAlive
   );
 
-  playerController.attack(level);
-  combatController.playerAttack(player, roomEnemies, Infinity);
+  if (roomEnemies.length === 0) {
+    finishEnemyTurn();
+    return;
+  }
+
+  for (const enemy of roomEnemies) {
+    if (enemy.burnTurns > 0) {
+      enemy.takeDamage(Math.ceil(player.spellPower / 3));
+      enemy.burnTurns -= 1;
+      console.log(`${enemy.name} takes burn damage.`);
+    }
+  }
+
+  if (roomEnemies.every((enemy) => !enemy.isAlive)) {
+    finishEnemyTurn();
+    return;
+  }
 
   playerTurn = false;
   enemyActionPending = true;
@@ -826,6 +888,49 @@ function keyPressed(event) {
     enemyTurnHasLaunchedProjectiles = true;
   } else {
     finishEnemyTurn();
+  }
+}
+
+function keyPressed(event) {
+  if (gameState !== "game") return true;
+
+  const pressedKey = (event ? event.key : key).toLowerCase();
+  if (event && event.repeat) return false;
+
+  if (!combatActive) {
+    if (pressedKey === " ") {
+      playerController.attack(level);
+      return false;
+    }
+    return true;
+  }
+
+  if (!playerTurn || enemyActionPending || activeCombatRoomId === null) {
+    return false;
+  }
+
+  const roomEnemies = enemies.filter(
+    (enemy) => enemy.roomId === activeCombatRoomId && enemy.isAlive
+  );
+
+  if (pressedKey === " ") {
+    playerController.attack(level);
+    combatController.playerAttack(player, roomEnemies, Infinity);
+    beginEnemyTurn();
+    return false;
+  }
+
+  let actionUsed = false;
+  if (pressedKey === "h") {
+    actionUsed = useCombatPotion(HealPotion);
+  } else if (pressedKey === "m") {
+    actionUsed = useCombatPotion(ManaPotion);
+  } else if (pressedKey === "1") {
+    actionUsed = castCombatSpell();
+  }
+
+  if (actionUsed) {
+    beginEnemyTurn();
   }
 
   return false;
