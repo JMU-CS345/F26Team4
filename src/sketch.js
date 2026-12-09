@@ -19,6 +19,7 @@ let usedAltarTileset;
 let mageSpriteSheets = {};
 let gameContainer;
 let combatController;
+let lastPlayerRoomId = null;
 
 const GAME_ASPECT_RATIO = 16 / 9;
 
@@ -495,6 +496,8 @@ function setupDungeon(seed = Date.now(), options = {}) {
     startPosition.x + startRoom.width / 2,
     startPosition.y + startRoom.height / 2
   );
+  lastPlayerRoomId = startRoom.id;
+
   statChangeSnapshot = null;
   statChangePopups = [];
   player.speed = 3.2;
@@ -582,9 +585,83 @@ function reportEnemyRoomEntry() {
   );
 }
 
+function handleEnemyRoomEntry(previousX, previousY) {
+  const room = dungeonLayout.rooms.find((candidate) => {
+    const position = dungeonGeometry.positions[candidate.id];
+
+    return player.xpos >= position.x &&
+      player.xpos < position.x + candidate.width &&
+      player.ypos >= position.y &&
+      player.ypos < position.y + candidate.height;
+  });
+
+  // Keep the last room while the player travels through a tunnel.
+  if (!room || room.id === lastPlayerRoomId) return;
+
+  lastPlayerRoomId = room.id;
+  if (room.type !== "enemy") return;
+
+  const dx = player.xpos - previousX;
+  const dy = player.ypos - previousY;
+
+  // If the player entered vertically, move them farther into the room.
+  if (Math.abs(dy) > Math.abs(dx)) {
+    const inwardY = player.ypos + Math.sign(dy) * 45;
+    if (level.canOccupyCircle(player.xpos, inwardY, player.radius, player)) {
+      player.ypos = inwardY;
+    }
+  }
+
+  const roomEnemies = enemies.filter(
+    (enemy) => enemy.roomId === room.id && enemy.isAlive
+  );
+  const placedEnemies = [];
+
+  roomEnemies.forEach((enemy, index) => {
+    const isSkeleton = enemy.enemyClass === EnemiesClass.SKELETON;
+    const preferredDistance = isSkeleton ? 155 : 90;
+    const baseAngle = (Math.PI * 2 * index) / roomEnemies.length;
+
+    // Try several nearby floor positions so enemies don't overlap obstacles
+    // or the player. Skeletons use a wider ring.
+    for (let attempt = 0; attempt < 24; attempt += 1) {
+      const angle = baseAngle + (Math.PI * 2 * (attempt % 12)) / 12;
+      const distance = preferredDistance + Math.floor(attempt / 12) * 24;
+      const x = player.xpos + Math.cos(angle) * distance;
+      const y = player.ypos + Math.sin(angle) * distance;
+
+      const clearOfPlayer =
+        Math.hypot(x - player.xpos, y - player.ypos) >
+        player.radius + enemy.radius + 20;
+      const clearOfEnemies = placedEnemies.every((other) =>
+        Math.hypot(x - other.xpos, y - other.ypos) >
+        enemy.radius + other.radius + 12
+      );
+
+      if (
+        clearOfPlayer &&
+        clearOfEnemies &&
+        level.canOccupyCircle(x, y, enemy.radius, enemy)
+      ) {
+        enemy.xpos = x;
+        enemy.ypos = y;
+        enemy.spawnX = x;
+        enemy.spawnY = y;
+        placedEnemies.push(enemy);
+        break;
+      }
+    }
+  });
+}
+
 
 function drawDungeon() {
+  const previousPlayerX = player.xpos;
+  const previousPlayerY = player.ypos;
+
   playerController.update(level, enemies, combatActive);
+  handleEnemyRoomEntry(previousPlayerX, previousPlayerY);
+
   reportEnemyRoomEntry();
   updateEnemies();
   updateEnemies();
