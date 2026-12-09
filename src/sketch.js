@@ -7,6 +7,7 @@ let dungeonView;
 let dungeonGeometry;
 let seedInput;
 let enemies = [];
+let lastDetectedRoomId = null;
 let enemyView;
 let dungeonTileset;
 let bossIcon;
@@ -521,6 +522,7 @@ function setupDungeon(seed = Date.now(), options = {}) {
         roomPosition.x + point.x,
         roomPosition.y + point.y
       );
+      enemy.roomId = room.id;
       enemy.spawnX = enemy.xpos;
       enemy.spawnY = enemy.ypos;
       enemy.speed = 0.5;
@@ -544,9 +546,38 @@ function setupDungeon(seed = Date.now(), options = {}) {
 
 }
 
+function reportEnemyRoomEntry() {
+  const room = dungeonLayout.rooms.find((candidate) => {
+    const position = dungeonGeometry.positions[candidate.id];
+
+    return player.xpos >= position.x &&
+      player.xpos < position.x + candidate.width &&
+      player.ypos >= position.y &&
+      player.ypos < position.y + candidate.height;
+  });
+
+  const roomId = room?.id ?? null;
+  if (roomId === lastDetectedRoomId) return;
+
+  lastDetectedRoomId = roomId;
+
+  if (room?.type !== "enemy") return;
+
+  const roomEnemies = enemies.filter(
+    (enemy) => enemy.roomId === room.id && enemy.isAlive
+  );
+
+  console.log(
+    `[Encounter test] Room ${room.id}: ${roomEnemies.length} living enemies`,
+    roomEnemies.map((enemy) => enemy.name)
+  );
+}
+
 
 function drawDungeon() {
   playerController.update(level, enemies);
+  reportEnemyRoomEntry();
+  updateEnemies();
   updateEnemies();
   updateArrows();
   updateStatChangePopups();
