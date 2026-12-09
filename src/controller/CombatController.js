@@ -4,7 +4,7 @@ class CombatController {
     this.playerRange = playerRange;
   }
 
-  playerAttack(player, enemies) {
+  playerAttack(player, enemies, range = this.playerRange) {
     const target = enemies
       .filter((enemy) => enemy.isAlive)
       .map((enemy) => ({
@@ -14,7 +14,7 @@ class CombatController {
           player.ypos - enemy.ypos
         )
       }))
-      .filter((candidate) => candidate.distance <= this.playerRange)
+      .filter((candidate) => candidate.distance <= range)
       .sort((a, b) => a.distance - b.distance)[0];
 
     if (!target) return null;

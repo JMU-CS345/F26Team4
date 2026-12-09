@@ -8,6 +8,7 @@ let dungeonGeometry;
 let seedInput;
 let enemies = [];
 let lastDetectedRoomId = null;
+let activeCombatRoomId = null;
 let enemyView;
 let dungeonTileset;
 let bossIcon;
@@ -533,6 +534,8 @@ function setupDungeon(seed = Date.now(), options = {}) {
   combatActive = false;
   playerTurn = false;
   enemyActionPending = false;
+  lastDetectedRoomId = null;
+  activeCombatRoomId = null;
   
   arrows = [];
   enemyTurnHasLaunchedProjectiles = false;
@@ -566,16 +569,22 @@ function reportEnemyRoomEntry() {
   const roomEnemies = enemies.filter(
     (enemy) => enemy.roomId === room.id && enemy.isAlive
   );
+  if (roomEnemies.length === 0) return;
+
+  activeCombatRoomId = room.id;
+  combatActive = true;
+  playerTurn = true;
+  enemyActionPending = false;
 
   console.log(
-    `[Encounter test] Room ${room.id}: ${roomEnemies.length} living enemies`,
+    `[Combat started] Room ${room.id}:`,
     roomEnemies.map((enemy) => enemy.name)
   );
 }
 
 
 function drawDungeon() {
-  playerController.update(level, enemies);
+  playerController.update(level, enemies, combatActive);
   reportEnemyRoomEntry();
   updateEnemies();
   updateEnemies();
@@ -711,74 +720,17 @@ function updateStatChangePopups() {
 
 
 function updateEnemies() {
-  if (player.health <= 0) return;
+  if (!combatActive || activeCombatRoomId === null) return;
 
-  const enemiesReadyToAttack = [];
+  const roomEnemies = enemies.filter(
+    (enemy) => enemy.roomId === activeCombatRoomId
+  );
 
-  for (const enemy of enemies) {
-    if (!enemy.isAlive) continue;
-
-    let dx = player.xpos - enemy.xpos;
-    let dy = player.ypos - enemy.ypos;
-    let distance = Math.hypot(dx, dy);
-    const canSeePlayer = distance <= COMBAT_START_RANGE &&
-      level.hasLineOfSight(enemy.xpos, enemy.ypos, player.xpos, player.ypos);
-    const otherEntities = [
-      player,
-      ...enemies.filter((other) => other !== enemy)
-    ];
-
-    if (!canSeePlayer) {
-      dx = enemy.spawnX - enemy.xpos;
-      dy = enemy.spawnY - enemy.ypos;
-      distance = Math.hypot(dx, dy);
-
-      if (distance > 0.5) {
-        enemy.move(dx, dy, level, otherEntities);
-      }
-      continue;
-    }
-
-    const attackRange = enemy.attackType === "ranged"
-      ? enemy.attackRange
-      : player.radius + enemy.radius + 8;
-
-    // Pursue only while the player remains visible and within detection range.
-    if (distance > attackRange) {
-      enemy.move(dx, dy, level, otherEntities);
-
-      dx = player.xpos - enemy.xpos;
-      dy = player.ypos - enemy.ypos;
-      distance = Math.hypot(dx, dy);
-    }
-
-    if (distance <= attackRange) {
-      enemiesReadyToAttack.push(enemy);
-    }
-  }
-
-  // Nearby enemies can begin combat by attacking first.
-  if (!combatActive && !enemyActionPending && enemiesReadyToAttack.length > 0) {
-    combatActive = true;
-    playerTurn = false;
-    enemyActionPending = true;
-
-    combatController.enemyAttack(player, enemiesReadyToAttack, arrows);
-
-    if (arrows.length > 0) {
-      enemyTurnHasLaunchedProjectiles = true;
-    } else {
-      finishEnemyTurn();
-    }
-
-    return;
-  }
-
-  // End combat after the last enemy is defeated.
-  if (combatActive && enemies.every((enemy) => !enemy.isAlive)) {
+  if (roomEnemies.every((enemy) => !enemy.isAlive)) {
     combatActive = false;
     playerTurn = false;
     enemyActionPending = false;
+    activeCombatRoomId = null;
   }
 }
 
@@ -827,9 +779,17 @@ function finishEnemyTurn() {
 
   if (player.health <= 0) {
     playerTurn = false;
-  } else if (enemies.every((enemy) => !enemy.isAlive)) {
+    return;
+  }
+
+  const roomEnemies = enemies.filter(
+    (enemy) => enemy.roomId === activeCombatRoomId
+  );
+
+  if (roomEnemies.every((enemy) => !enemy.isAlive)) {
     combatActive = false;
     playerTurn = false;
+    activeCombatRoomId = null;
   } else {
     playerTurn = true;
   }
@@ -840,10 +800,33 @@ function keyPressed(event) {
 
   const pressedKey = event ? event.key : key;
   if (pressedKey !== " " && keyCode !== 32) return true;
-
-  // Ignore keyboard repeat so holding Space doesn't chain attacks.
   if (event && event.repeat) return false;
 
+  if (!combatActive) {
+    playerController.attack(level);
+    return false;
+  }
+
+  if (!playerTurn || enemyActionPending || activeCombatRoomId === null) {
+    return false;
+  }
+
+  const roomEnemies = enemies.filter(
+    (enemy) => enemy.roomId === activeCombatRoomId
+  );
+
   playerController.attack(level);
+  combatController.playerAttack(player, roomEnemies, Infinity);
+
+  playerTurn = false;
+  enemyActionPending = true;
+  combatController.enemyAttack(player, roomEnemies, arrows);
+
+  if (arrows.length > 0) {
+    enemyTurnHasLaunchedProjectiles = true;
+  } else {
+    finishEnemyTurn();
+  }
+
   return false;
 }

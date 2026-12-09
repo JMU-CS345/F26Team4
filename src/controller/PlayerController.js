@@ -38,7 +38,7 @@ class PlayerController {
     this.attackDuration = 320;
   }
 
-  update(level, enemies = []) {
+  update(level, enemies = [], movementLocked = false) {
     if (this.specialRoomChoice) {
       this.isMoving = false;
       GAME_INTERACT_REQUESTED = false;
@@ -72,6 +72,12 @@ class PlayerController {
 
     if (this.isAttacking) {
       this.isMoving = false;
+      return;
+    }
+
+    if (movementLocked) {
+      this.isMoving = false;
+      GAME_INTERACT_REQUESTED = false;
       return;
     }
 
