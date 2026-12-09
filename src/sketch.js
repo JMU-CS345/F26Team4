@@ -1058,11 +1058,17 @@ function beginEnemyTurn() {
   }
 
   for (const enemy of roomEnemies) {
-    if (enemy.burnTurns > 0) {
-      enemy.takeDamage(Math.ceil(player.spellPower / 3));
-      enemy.burnTurns -= 1;
-      console.log(`${enemy.name} takes burn damage.`);
-    }
+  if (enemy.burnTurns <= 0) continue;
+
+  const burnDamage = Math.ceil(player.spellPower / 3);
+  enemy.takeDamage(burnDamage);
+  enemy.burnTurns -= 1;
+
+  console.log(
+    enemy.burnTurns > 0
+      ? `${enemy.name} is still burning and takes ${burnDamage} damage.`
+      : `${enemy.name} takes ${burnDamage} burn damage. The flames go out.`
+    );
   }
 
   if (roomEnemies.every((enemy) => !enemy.isAlive)) {

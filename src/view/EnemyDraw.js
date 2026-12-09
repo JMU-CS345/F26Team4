@@ -11,6 +11,10 @@ class EnemyView {
       this.drawOtherEnemy(enemy);
     }
 
+    if (enemy.burnTurns > 0) {
+      this.drawBurningEffect(enemy);
+    }
+
     this.drawHealthBar(enemy);
     pop();
   }
@@ -181,5 +185,43 @@ class EnemyView {
 
     fill(40, 220, 70);
     rect(barX, barY, barWidth * healthRatio, barHeight);
+  }
+
+  drawBurningEffect(enemy) {
+    const x = enemy.xpos;
+    const y = enemy.ypos;
+    const flameOffsets = [-13, -7, 0, 7, 13];
+
+    push();
+    noStroke();
+
+    // Warm glow around the burning enemy.
+    fill(255, 90, 0, 65);
+    ellipse(x, y, 42, 42);
+
+    for (let index = 0; index < flameOffsets.length; index += 1) {
+      const flicker = Math.sin(frameCount * 0.35 + index * 1.8);
+      const flameX = x + flameOffsets[index];
+      const flameBaseY = y + 12;
+      const flameHeight = 12 + (flicker + 1) * 4;
+
+      // Outer orange flame.
+      fill(255, 95 + index * 8, 0, 230);
+      triangle(
+        flameX, flameBaseY - flameHeight,
+        flameX - 5, flameBaseY,
+        flameX + 5, flameBaseY
+      );
+
+      // Bright inner flame.
+      fill(255, 220, 55, 235);
+      triangle(
+        flameX, flameBaseY - flameHeight * 0.55,
+        flameX - 2.5, flameBaseY,
+        flameX + 2.5, flameBaseY
+      );
+    }
+
+    pop();
   }
 }
