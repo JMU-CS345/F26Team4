@@ -24,7 +24,7 @@ function inventoryButton() {
         }
     });
 
-    for (i = 0; i < 8; i++) {
+    for (i = 0; i < 6; i++) {
         slots.push({
             x: startX * 2 + i * (slotSize + padding),
             y: startY,
@@ -40,8 +40,6 @@ function inventoryButton() {
     slots[3].item = Perk;
     slots[4].item = Perk;
     slots[5].item = Perk;
-    slots[6].item = HealPotion;
-    slots[7].item = ManaPotion;
 }
 
 function mousePressed() {
