@@ -1079,7 +1079,7 @@ function beginEnemyTurn() {
 
   playerTurn = false;
   enemyActionPending = true;
-  combatController.enemyAttack(player, roomEnemies, arrows);
+  combatController.enemyAttack(player, roomEnemies, arrows, level);
 
   if (arrows.length > 0) {
     enemyTurnHasLaunchedProjectiles = true;

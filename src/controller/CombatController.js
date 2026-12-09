@@ -23,7 +23,7 @@ class CombatController {
     return target.enemy;
   }
 
-  enemyAttack(player, enemies, arrows) {
+  enemyAttack(player, enemies, arrows, level) {
     for (const enemy of enemies) {
       if (!enemy.isAlive) continue;
 
@@ -32,9 +32,9 @@ class CombatController {
         continue;
       }
 
-      const dx = player.xpos - enemy.xpos;
-      const dy = player.ypos - enemy.ypos;
-      const distance = Math.hypot(dx, dy);
+      let dx = player.xpos - enemy.xpos;
+      let dy = player.ypos - enemy.ypos;
+      let distance = Math.hypot(dx, dy);
 
       if (enemy.attackType === "ranged") {
         if (distance <= enemy.attackRange && distance > 0) {
@@ -48,11 +48,31 @@ class CombatController {
             damage: enemy.attackPower
           });
         }
-      } else {
-        const meleeRange = player.radius + enemy.radius + 8;
-        if (distance <= meleeRange) {
-          enemy.attack(player);
-        }
+        continue;
+      }
+
+      const meleeRange = player.radius + enemy.radius + 8;
+
+      // On its turn, a melee enemy closes the distance, then attacks if it
+      // reached melee range. The original speed is restored afterward.
+      if (distance > meleeRange && level) {
+        const originalSpeed = enemy.speed;
+        enemy.speed = distance - meleeRange + 1;
+
+        enemy.move(dx, dy, level, [
+          player,
+          ...enemies.filter((other) => other !== enemy)
+        ]);
+
+        enemy.speed = originalSpeed;
+
+        dx = player.xpos - enemy.xpos;
+        dy = player.ypos - enemy.ypos;
+        distance = Math.hypot(dx, dy);
+      }
+
+      if (distance <= meleeRange) {
+        enemy.attack(player);
       }
     }
   }
