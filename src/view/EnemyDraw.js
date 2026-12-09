@@ -132,17 +132,37 @@ class EnemyView {
   }
 
   drawArrow(arrow) {
+    const speed = Math.hypot(arrow.vx, arrow.vy);
+    if (speed === 0) return;
+
+    const directionX = arrow.vx / speed;
+    const directionY = arrow.vy / speed;
+    const perpendicularX = -directionY;
+    const perpendicularY = directionX;
+
+    const tailX = arrow.x - directionX * 10;
+    const tailY = arrow.y - directionY * 10;
+    const tipX = arrow.x + directionX * 13;
+    const tipY = arrow.y + directionY * 13;
+    const baseX = arrow.x + directionX * 5;
+    const baseY = arrow.y + directionY * 5;
+
     push();
-    translate(arrow.x, arrow.y);
-    rotate(Math.atan2(arrow.vy, arrow.vx));
 
     stroke(90, 55, 25);
     strokeWeight(3);
-    line(-10, 0, 9, 0);
+    line(tailX, tailY, baseX, baseY);
 
     fill(220, 220, 200);
     noStroke();
-    triangle(12, 0, 5, -4, 5, 4);
+    triangle(
+      tipX,
+      tipY,
+      baseX + perpendicularX * 4,
+      baseY + perpendicularY * 4,
+      baseX - perpendicularX * 4,
+      baseY - perpendicularY * 4
+    );
 
     pop();
   }

@@ -20,6 +20,7 @@ let mageSpriteSheets = {};
 let gameContainer;
 let combatController;
 let lastPlayerRoomId = null;
+let preparedEnemyRoomIds = new Set();
 
 const GAME_ASPECT_RATIO = 16 / 9;
 
@@ -533,6 +534,7 @@ function setupDungeon(seed = Date.now(), options = {}) {
       return enemy;
     });
   });
+  preparedEnemyRoomIds = new Set();
 
   combatActive = false;
   playerTurn = false;
@@ -611,47 +613,108 @@ function handleEnemyRoomEntry(previousX, previousY) {
       player.ypos = inwardY;
     }
   }
+}
 
-  const roomEnemies = enemies.filter(
-    (enemy) => enemy.roomId === room.id && enemy.isAlive
-  );
-  const placedEnemies = [];
+function prepareEnemiesAtUpcomingRoomEntrance() {
+  const currentRoomId = lastPlayerRoomId;
+  if (!currentRoomId) return;
 
-  roomEnemies.forEach((enemy, index) => {
-    const isSkeleton = enemy.enemyClass === EnemiesClass.SKELETON;
-    const preferredDistance = isSkeleton ? 155 : 90;
-    const baseAngle = (Math.PI * 2 * index) / roomEnemies.length;
+  for (let index = 0; index < dungeonGeometry.tunnels.length; index += 1) {
+    const tunnel = dungeonGeometry.tunnels[index];
+    const playerInTunnel =
+      player.xpos >= tunnel.x &&
+      player.xpos <= tunnel.x + tunnel.width &&
+      player.ypos >= tunnel.y &&
+      player.ypos <= tunnel.y + tunnel.height;
 
-    // Try several nearby floor positions so enemies don't overlap obstacles
-    // or the player. Skeletons use a wider ring.
-    for (let attempt = 0; attempt < 24; attempt += 1) {
-      const angle = baseAngle + (Math.PI * 2 * (attempt % 12)) / 12;
-      const distance = preferredDistance + Math.floor(attempt / 12) * 24;
-      const x = player.xpos + Math.cos(angle) * distance;
-      const y = player.ypos + Math.sin(angle) * distance;
+    if (!playerInTunnel) continue;
 
-      const clearOfPlayer =
-        Math.hypot(x - player.xpos, y - player.ypos) >
-        player.radius + enemy.radius + 20;
-      const clearOfEnemies = placedEnemies.every((other) =>
-        Math.hypot(x - other.xpos, y - other.ypos) >
-        enemy.radius + other.radius + 12
-      );
+    const connection = dungeonLayout.connections[index];
+    if (!connection) continue;
 
-      if (
-        clearOfPlayer &&
-        clearOfEnemies &&
-        level.canOccupyCircle(x, y, enemy.radius, enemy)
-      ) {
-        enemy.xpos = x;
-        enemy.ypos = y;
-        enemy.spawnX = x;
-        enemy.spawnY = y;
-        placedEnemies.push(enemy);
-        break;
+    const movingFromSource = connection.fromRoomId === currentRoomId;
+    const targetRoomId = movingFromSource
+      ? connection.toRoomId
+      : connection.fromRoomId;
+    const entranceSide = movingFromSource
+      ? connection.toSide
+      : connection.fromSide;
+
+    if (preparedEnemyRoomIds.has(targetRoomId)) return;
+
+    const room = dungeonLayout.rooms.find(
+      (candidate) => candidate.id === targetRoomId
+    );
+    if (!room || room.type !== "enemy") return;
+
+    const roomPosition = dungeonGeometry.positions[room.id];
+    const roomEnemies = enemies.filter(
+      (enemy) => enemy.roomId === room.id && enemy.isAlive
+    );
+    const placedEnemies = [];
+    const laneOffsets = [0, -60, 60, -120, 120];
+
+    for (const [enemyIndex, enemy] of roomEnemies.entries()) {
+      const isSkeleton = enemy.enemyClass === EnemiesClass.SKELETON;
+      const preferredDepth = isSkeleton ? 150 : 90;
+      let placed = false;
+
+      for (let depthStep = 0; depthStep < 4 && !placed; depthStep += 1) {
+        const depth = preferredDepth + depthStep * 35;
+
+        for (let laneIndex = 0; laneIndex < laneOffsets.length; laneIndex += 1) {
+          const lane = laneOffsets[(laneIndex + enemyIndex) % laneOffsets.length];
+          let x;
+          let y;
+
+          if (entranceSide === "north") {
+            x = roomPosition.x + room.width / 2 + lane;
+            y = roomPosition.y + depth;
+          } else if (entranceSide === "south") {
+            x = roomPosition.x + room.width / 2 + lane;
+            y = roomPosition.y + room.height - depth;
+          } else if (entranceSide === "west") {
+            x = roomPosition.x + depth;
+            y = roomPosition.y + room.height / 2 + lane;
+          } else {
+            x = roomPosition.x + room.width - depth;
+            y = roomPosition.y + room.height / 2 + lane;
+          }
+
+          const insideRoom =
+            x - enemy.radius >= roomPosition.x &&
+            x + enemy.radius <= roomPosition.x + room.width &&
+            y - enemy.radius >= roomPosition.y &&
+            y + enemy.radius <= roomPosition.y + room.height;
+          const clearOfPlayer =
+            Math.hypot(x - player.xpos, y - player.ypos) >
+            player.radius + enemy.radius + 20;
+          const clearOfEnemies = placedEnemies.every((other) =>
+              Math.hypot(x - other.xpos, y - other.ypos) >
+              enemy.radius + other.radius + 12
+            );
+
+          if (
+            insideRoom &&
+            clearOfPlayer &&
+            clearOfEnemies &&
+            level.canOccupyCircle(x, y, enemy.radius, enemy)
+          ) {
+            enemy.xpos = x;
+            enemy.ypos = y;
+            enemy.spawnX = x;
+            enemy.spawnY = y;
+            placedEnemies.push(enemy);
+            placed = true;
+            break;
+          }
+        }
       }
     }
-  });
+
+    preparedEnemyRoomIds.add(targetRoomId);
+    return;
+  }
 }
 
 
@@ -660,10 +723,10 @@ function drawDungeon() {
   const previousPlayerY = player.ypos;
 
   playerController.update(level, enemies, combatActive);
+  prepareEnemiesAtUpcomingRoomEntrance();
   handleEnemyRoomEntry(previousPlayerX, previousPlayerY);
 
   reportEnemyRoomEntry();
-  updateEnemies();
   updateEnemies();
   updateArrows();
   updateStatChangePopups();

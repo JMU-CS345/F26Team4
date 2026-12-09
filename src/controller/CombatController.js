@@ -43,6 +43,7 @@ class CombatController {
             y: enemy.ypos,
             vx: (dx / distance) * ARROW_SPEED,
             vy: (dy / distance) * ARROW_SPEED,
+            angle: Math.atan2(dy, dx),
             radius: ARROW_RADIUS,
             damage: enemy.attackPower
           });
