@@ -207,6 +207,11 @@ class DungeonView {
         for (const barrel of geometry.barrels || []) {
             this.drawBarrel(barrel, "upper");
         }
+        for (const barrel of geometry.barrels || []) {
+            if (barrel.drop) {
+                this.drawDroppedItem(barrel.drop);
+            }
+        }
         for (const chest of geometry.chests || []) {
             this.drawChest(chest);
         }
@@ -618,6 +623,26 @@ class DungeonView {
             sourceY,
             TILE_SIZE,
             sourceHeight
+        );
+        pop();
+    }
+
+    drawDroppedItem(drop) {
+        const bobOffset = drop.bobbing
+            ? Math.sin(millis() / 250 + drop.bobPhase) * 2.5
+            : 0;
+        push();
+        imageMode(CENTER);
+        image(
+            dungeonTileset,
+            drop.xpos + drop.width / 2,
+            drop.ypos + drop.height / 2 + bobOffset,
+            drop.width,
+            drop.height,
+            drop.spriteX,
+            drop.spriteY,
+            TILE_SIZE,
+            TILE_SIZE
         );
         pop();
     }

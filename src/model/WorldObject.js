@@ -57,6 +57,85 @@ class Wall extends WorldObject {
     }
 }
 
+const DROPPED_ITEM_SIZE = 32;
+const GOLD_DROPPED_ITEM_SIZE = 48;
+const GOLD_DROP_MIN = 5;
+const GOLD_DROP_MAX = 10;
+
+// Cumulative thresholds: 10% gold, 5% health potion, 5% mana potion, 5% key.
+const BARREL_DROP_TABLE = Object.freeze([
+    { type: "gold", chance: 0.10 },
+    { type: "healthPotion", chance: 0.05 },
+    { type: "manaPotion", chance: 0.05 },
+    { type: "key", chance: 0.05 }
+]);
+
+const DROPPED_ITEM_SPRITES = Object.freeze({
+    gold: Object.freeze({
+        spriteY: 160,
+        spriteXs: [48, 64, 80],
+        bobbing: false,
+        size: GOLD_DROPPED_ITEM_SIZE
+    }),
+    healthPotion: Object.freeze({ spriteY: 144, spriteXs: [128], bobbing: true }),
+    manaPotion: Object.freeze({ spriteY: 128, spriteXs: [112], bobbing: true }),
+    key: Object.freeze({ spriteY: 128, spriteXs: [128], bobbing: true })
+});
+
+function rollBarrelDrop() {
+    const roll = Math.random();
+    let threshold = 0;
+    for (const entry of BARREL_DROP_TABLE) {
+        threshold += entry.chance;
+        if (roll < threshold) {
+            return {
+                type: entry.type,
+                goldAmount: entry.type === "gold"
+                    ? GOLD_DROP_MIN + Math.floor(Math.random() * (GOLD_DROP_MAX - GOLD_DROP_MIN + 1))
+                    : 0
+            };
+        }
+    }
+    return null;
+}
+
+class DroppedItem extends WorldObject {
+    constructor(type, centerX, centerY, goldAmount = 0) {
+        const sprite = DROPPED_ITEM_SPRITES[type];
+        if (!sprite) {
+            throw new RangeError(`Unknown dropped item type: ${type}`);
+        }
+        const size = sprite.size || DROPPED_ITEM_SIZE;
+        super({
+            name: "Dropped Item",
+            xpos: centerX - size / 2,
+            ypos: centerY - size / 2,
+            width: size,
+            height: size,
+            collidable: false
+        });
+        this.type = type;
+        this.spriteX = sprite.spriteXs[Math.floor(Math.random() * sprite.spriteXs.length)];
+        this.spriteY = sprite.spriteY;
+        this.bobbing = sprite.bobbing;
+        this.goldAmount = goldAmount;
+        this.bobPhase = Math.random() * Math.PI * 2;
+    }
+
+    pickup(player) {
+        if (this.type === "gold") {
+            player.gold = (player.gold || 0) + this.goldAmount;
+        } else if (this.type === "key") {
+            player.keys = (player.keys || 0) + 1;
+        } else if (this.type === "healthPotion") {
+            player.healthPotion = (player.healthPotion || 0) + 1;
+        } else if (this.type === "manaPotion") {
+            player.manaPotion = (player.manaPotion || 0) + 1;
+        }
+        return true;
+    }
+}
+
 class Barrel extends WorldObject {
     constructor(x, y, size, brokenAppearance = null) {
         super({
@@ -73,6 +152,7 @@ class Barrel extends WorldObject {
         this.spriteYpos = y;
         this.spriteSize = size;
         this.broken = false;
+        this.drop = null;
         this.brokenAppearance = brokenAppearance || {
             spriteX: Math.random() < 0.5 ? 16 : 32,
             spriteFlipX: Math.random() < 0.5
@@ -89,6 +169,16 @@ class Barrel extends WorldObject {
         this.spriteX = this.brokenAppearance.spriteX;
         this.spriteY = 160;
         this.spriteFlipX = this.brokenAppearance.spriteFlipX;
+
+        const drop = rollBarrelDrop();
+        if (drop) {
+            this.drop = new DroppedItem(
+                drop.type,
+                this.xpos + this.width / 2,
+                this.ypos + this.height / 2,
+                drop.goldAmount
+            );
+        }
     }
 }
 
