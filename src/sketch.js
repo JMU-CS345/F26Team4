@@ -519,67 +519,74 @@ function setupDungeon(seed = Date.now(), options = {}) {
   enemyView = new EnemyView();
   dungeonView = new DungeonView();
 
-  // Create enemies at the spawn points defined in each dungeon room.
-  const enemyTypes = [
-    EnemiesClass.GOBLIN,
-    EnemiesClass.SKELETON
+  // Roll an enemy type for every spawn point in every enemy room.
+  const batOffsets = [
+    { x: 0, y: 0 },
+    { x: 20, y: 0 },
+    { x: -20, y: 0 },
+    { x: 0, y: 20 },
+    { x: 0, y: -20 },
+    { x: 20, y: 20 },
+    { x: -20, y: -20 }
   ];
-  let enemyIndex = 0;
-  let madeBatSwarm = false;
 
-  enemies = dungeonLayout.rooms.flatMap((room) => {
+  enemies = [];
+
+  for (const room of dungeonLayout.rooms) {
+    if (room.type !== "enemy") continue;
+
     const roomPosition = dungeonGeometry.positions[room.id];
 
-    // Use the first enemy room as a three-bat swarm for testing.
-    if (room.type === "enemy" && !madeBatSwarm) {
-      madeBatSwarm = true;
+    for (const point of room.enemySpawnPoints) {
+      const roll = Math.floor(Math.random() * 3);
+      const spawnX = roomPosition.x + point.x;
+      const spawnY = roomPosition.y + point.y;
 
-      const spawnPoint = room.enemySpawnPoints[0];
+      if (roll === 0 || roll === 1) {
+        const enemyType = roll === 0
+          ? EnemiesClass.GOBLIN
+          : EnemiesClass.SKELETON;
+        const enemy = new Enemy(enemyType, spawnX, spawnY);
+
+        enemy.roomId = room.id;
+        enemy.spawnX = enemy.xpos;
+        enemy.spawnY = enemy.ypos;
+        enemy.speed = 0.5;
+        enemies.push(enemy);
+        continue;
+      }
 
       const batCount = Math.floor(Math.random() * 7) + 1;
-      const batOffsets = [
-        { x: 0, y: 0 },
-        { x: 22, y: 0 },
-        { x: 11, y: 19 },
-        { x: -11, y: 19 },
-        { x: -22, y: 0 },
-        { x: -11, y: -19 },
-        { x: 11, y: -19 }
-      ].slice(0, batCount);
+      let batsSpawned = 0;
 
-      return batOffsets.map((offset) => {
-        const bat = new Enemy(
-          EnemiesClass.BAT,
-          roomPosition.x + spawnPoint.x + offset.x,
-          roomPosition.y + spawnPoint.y + offset.y
+      for (const offset of batOffsets) {
+        if (batsSpawned >= batCount) break;
+
+        const x = spawnX + offset.x;
+        const y = spawnY + offset.y;
+
+        const overlapsEnemy = enemies.some((other) =>
+          other.isAlive &&
+          Math.hypot(x - other.xpos, y - other.ypos) <
+            8 + other.radius + 2
         );
 
+        if (overlapsEnemy || !level.canOccupyCircle(x, y, 8)) continue;
+
+        const bat = new Enemy(EnemiesClass.BAT, x, y);
         bat.radius = 8;
         bat.roomId = room.id;
         bat.spawnX = bat.xpos;
         bat.spawnY = bat.ypos;
         bat.speed = 0.5;
-        return bat;
-      });
+        enemies.push(bat);
+        batsSpawned += 1;
+      }
     }
+  }
 
-    return room.enemySpawnPoints.map((point) => {
-      const enemyType = enemyTypes[enemyIndex % enemyTypes.length];
-      enemyIndex += 1;
-
-      const enemy = new Enemy(
-        enemyType,
-        roomPosition.x + point.x,
-        roomPosition.y + point.y
-      );
-
-      enemy.roomId = room.id;
-      enemy.spawnX = enemy.xpos;
-      enemy.spawnY = enemy.ypos;
-      enemy.speed = 0.5;
-      return enemy;
-    });
-  });
+  
+  
 
   preparedEnemyRoomIds = new Set();
 
