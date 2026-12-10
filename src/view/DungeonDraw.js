@@ -165,7 +165,8 @@ class DungeonView {
         const verticalFollowScale = 2.5;
         const targetX = roomCenterX + (player.xpos - roomCenterX) * 0.1;
         const targetY = roomCenterY +
-            (player.ypos - roomCenterY) * 0.1 * verticalFollowScale;
+            (player.ypos - roomCenterY) * 0.1 * verticalFollowScale +
+            (player.combatCameraOffsetY || 0);
         if (this.cameraX === null || this.cameraY === null) {
             this.cameraX = targetX;
             this.cameraY = targetY;

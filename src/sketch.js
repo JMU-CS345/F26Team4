@@ -556,28 +556,44 @@ function setupDungeon(seed = Date.now(), options = {}) {
         continue;
       }
 
-      const batCount = Math.floor(Math.random() * 7) + 1;
+      const batCount = Math.floor(Math.random() * 4) + 1;
       let batsSpawned = 0;
+      let attempts = 0;
+      const maxAttempts = batCount * 30;
 
-      for (const offset of batOffsets) {
-        if (batsSpawned >= batCount) break;
+      while (batsSpawned < batCount && attempts < maxAttempts) {
+        attempts += 1;
 
-        const x = spawnX + offset.x;
-        const y = spawnY + offset.y;
+        // Spread bats around the spawn point at varied angles and distances.
+        const angle = Math.random() * Math.PI * 2;
+        const distance = 18 + Math.random() * 58;
+        const x = spawnX + Math.cos(angle) * distance;
+        const y = spawnY + Math.sin(angle) * distance;
 
-        const overlapsEnemy = enemies.some((other) =>
-          other.isAlive &&
-          Math.hypot(x - other.xpos, y - other.ypos) <
-            8 + other.radius + 2
+        const insideRoom =
+          x - 8 >= roomPosition.x &&
+          x + 8 <= roomPosition.x + room.width &&
+          y - 8 >= roomPosition.y &&
+          y + 8 <= roomPosition.y + room.height;
+
+        const clearOfOtherEnemies = enemies.every((other) =>
+          !other.isAlive ||
+          Math.hypot(x - other.xpos, y - other.ypos) >= 18
         );
 
-        if (overlapsEnemy || !level.canOccupyCircle(x, y, 8)) continue;
+        if (
+          !insideRoom ||
+          !clearOfOtherEnemies ||
+          !level.canOccupyCircle(x, y, 8)
+        ) {
+          continue;
+        }
 
         const bat = new Enemy(EnemiesClass.BAT, x, y);
         bat.radius = 8;
         bat.roomId = room.id;
-        bat.spawnX = bat.xpos;
-        bat.spawnY = bat.ypos;
+        bat.spawnX = x;
+        bat.spawnY = y;
         bat.speed = 0.5;
         enemies.push(bat);
         batsSpawned += 1;
@@ -656,6 +672,7 @@ function handleEnemyRoomEntry(previousX, previousY) {
   if (!room || room.id === lastPlayerRoomId) return;
 
   lastPlayerRoomId = room.id;
+  player.combatCameraOffsetY = 0;
   if (room.type !== "enemy") return;
 
   const dx = player.xpos - previousX;
@@ -666,6 +683,9 @@ function handleEnemyRoomEntry(previousX, previousY) {
     const inwardY = player.ypos + Math.sign(dy) * 45;
     if (level.canOccupyCircle(player.xpos, inwardY, player.radius, player)) {
       player.ypos = inwardY;
+    }
+    if (dy > 0) {
+      player.combatCameraOffsetY = -24;
     }
   }
 }
@@ -983,16 +1003,23 @@ function updateEnemies() {
   }
 }
 
-
-/*for (const wall of level.walls) {
-  wallView.draw(wall);
-}*/
 function updateArrows() {
   const remainingArrows = [];
 
   for (const arrow of arrows) {
     const nextX = arrow.x + arrow.vx;
     const nextY = arrow.y + arrow.vy;
+
+    const hitBarrel = level.walls.find((object) =>
+      object instanceof Barrel &&
+      !object.broken &&
+      object.collidesWithCircle(nextX, nextY, arrow.radius)
+    );
+
+    if (hitBarrel) {
+      hitBarrel.breakBarrel();
+      continue;
+    }
 
     // Arrows stop when they hit a wall or leave the level.
     if (!level.canOccupyCircle(nextX, nextY, arrow.radius)) {
@@ -1252,7 +1279,6 @@ function castCombatSpell() {
   }
   }
 
-
 function updatePlayerMagicProjectile() {
   const projectile = playerMagicProjectile;
   if (!projectile) return;
@@ -1267,18 +1293,45 @@ function updatePlayerMagicProjectile() {
   const dy = projectile.target.ypos - projectile.y;
   const distance = Math.hypot(dx, dy);
 
-  if (distance <= projectile.speed + projectile.target.radius) {
+  if (distance === 0) {
     projectile.target.takeDamage(projectile.damage);
     playerMagicProjectile = null;
     beginEnemyTurn();
     return;
   }
 
-  projectile.x += (dx / distance) * projectile.speed;
-  projectile.y += (dy / distance) * projectile.speed;
+  const nextX = projectile.x + (dx / distance) * projectile.speed;
+  const nextY = projectile.y + (dy / distance) * projectile.speed;
+
+  const hitBarrel = level.walls.find((object) =>
+    object instanceof Barrel &&
+    !object.broken &&
+    object.collidesWithCircle(nextX, nextY, 4)
+  );
+
+  if (hitBarrel) {
+    hitBarrel.breakBarrel();
+    playerMagicProjectile = null;
+    beginEnemyTurn();
+    return;
+  }
+
+  if (
+    Math.hypot(projectile.target.xpos - nextX, projectile.target.ypos - nextY) <=
+    projectile.speed + projectile.target.radius
+  ) {
+    projectile.target.takeDamage(projectile.damage);
+    playerMagicProjectile = null;
+    beginEnemyTurn();
+    return;
+  }
+
+  projectile.x = nextX;
+  projectile.y = nextY;
   projectile.vx = dx / distance;
   projectile.vy = dy / distance;
 }
+
 
 function keyPressed(event) {
   if (gameState !== "game") return true;
