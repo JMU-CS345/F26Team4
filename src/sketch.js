@@ -30,6 +30,7 @@ let enemyActionPending = false;
 let enemyTurnQueue = [];
 let activeEnemyTurn = null;
 let enemyTurnPhase = "";
+let playerMagicProjectile = null;
 
 const COMBAT_START_RANGE = 300;
 const ENEMY_TURN_DELAY = 200;
@@ -553,6 +554,7 @@ function setupDungeon(seed = Date.now(), options = {}) {
   activeCombatRoomId = null;
   
   arrows = [];
+  playerMagicProjectile = null;
   enemyTurnHasLaunchedProjectiles = false;
 
   for (const enemy of enemies) {
@@ -739,6 +741,8 @@ function drawDungeon() {
   reportEnemyRoomEntry();
   updateEnemies();
   updateArrows();
+  updateEnemyTurnAnimation();
+  updatePlayerMagicProjectile();
   updateEnemyTurnAnimation();
   updateStatChangePopups();
   background(37, 19, 26);
@@ -1169,6 +1173,33 @@ function castCombatSpell() {
   enemy.turnMoveFrames += 1;
 }
 
+function updatePlayerMagicProjectile() {
+  const projectile = playerMagicProjectile;
+  if (!projectile) return;
+
+  if (!projectile.target.isAlive) {
+    playerMagicProjectile = null;
+    beginEnemyTurn();
+    return;
+  }
+
+  const dx = projectile.target.xpos - projectile.x;
+  const dy = projectile.target.ypos - projectile.y;
+  const distance = Math.hypot(dx, dy);
+
+  if (distance <= projectile.speed + projectile.target.radius) {
+    projectile.target.takeDamage(projectile.damage);
+    playerMagicProjectile = null;
+    beginEnemyTurn();
+    return;
+  }
+
+  projectile.x += (dx / distance) * projectile.speed;
+  projectile.y += (dy / distance) * projectile.speed;
+  projectile.vx = dx / distance;
+  projectile.vy = dy / distance;
+}
+
 function keyPressed(event) {
   if (gameState !== "game") return true;
 
@@ -1192,9 +1223,44 @@ function keyPressed(event) {
   );
 
   if (pressedKey === " ") {
+    if (playerMagicProjectile) return false;
+
+    const target = roomEnemies
+      .map((enemy) => ({
+        enemy,
+        dx: enemy.xpos - player.xpos,
+        dy: enemy.ypos - player.ypos,
+        distance: Math.hypot(
+          enemy.xpos - player.xpos,
+          enemy.ypos - player.ypos
+        )
+      }))
+      .sort((a, b) => a.distance - b.distance)[0];
+
+    if (!target) return false;
+
+    // Face the target so the mage's casting animation aims toward it.
+    playerController.facing =
+      Math.abs(target.dx) > Math.abs(target.dy)
+        ? target.dx < 0 ? "left" : "right"
+        : target.dy < 0 ? "up" : "down";
+
     playerController.attack(level);
-    combatController.playerAttack(player, roomEnemies, Infinity);
-    beginEnemyTurn();
+
+    const distance = Math.hypot(target.dx, target.dy);
+    const directionX = target.dx / distance;
+    const directionY = target.dy / distance;
+
+    playerMagicProjectile = {
+      x: player.xpos + directionX * 24,
+      y: player.ypos + directionY * 24,
+      vx: directionX,
+      vy: directionY,
+      speed: 9,
+      damage: combatController.playerDamage,
+      target: target.enemy
+    };
+
     return false;
   }
 

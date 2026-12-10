@@ -193,6 +193,12 @@ class DungeonView {
         for (const arrow of arrows) {
             enemyView.drawArrow(arrow);
         }
+        if (playerMagicProjectile) {
+            enemyView.drawPlayerMagicProjectile(
+                playerMagicProjectile,
+                player.mageClass
+            );
+        }
         playerView.drawShadow(player);
         this.drawWalls(walls, true);
         playerView.draw(

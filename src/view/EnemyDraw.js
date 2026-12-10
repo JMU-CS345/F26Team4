@@ -229,7 +229,6 @@ class EnemyView {
     pop();
   }
 
-
   drawMeleeAttackEffect(enemy) {
     push();
     translate(enemy.xpos, enemy.ypos);
@@ -243,4 +242,55 @@ class EnemyView {
 
     pop();
   }
+
+drawPlayerMagicProjectile(projectile, mageClass) {
+  const colors = {
+    fire: [255, 105, 35],
+    ice: [85, 220, 255],
+    mind: [195, 110, 255]
+  };
+  const [red, green, blue] = colors[mageClass] || [255, 245, 160];
+
+  const directionX = projectile.vx || 1;
+  const directionY = projectile.vy || 0;
+  const angle = Math.atan2(directionY, directionX);
+
+  push();
+  translate(projectile.x, projectile.y);
+  rotate(angle);
+  noStroke();
+  rectMode(CENTER);
+
+  // Small fading square pixels trail behind the moving orb.
+  fill(red, green, blue, 65);
+  rect(-9, 0, 3, 3);
+  fill(red, green, blue, 110);
+  rect(-6, 0, 3, 3);
+  fill(red, green, blue, 165);
+  rect(-3, 0, 3, 3);
+  fill(red, green, blue, 110);
+  rect(-6, -3, 2, 2);
+
+  // Compact pixelated orb.
+  const pixels = [
+    [-1, -2], [0, -2], [1, -2],
+    [-2, -1], [-1, -1], [0, -1], [1, -1], [2, -1],
+    [-2, 0], [-1, 0], [0, 0], [1, 0], [2, 0],
+    [-2, 1], [-1, 1], [0, 1], [1, 1], [2, 1],
+    [-1, 2], [0, 2], [1, 2]
+  ];
+
+  for (const [gridX, gridY] of pixels) {
+    const isHighlight = gridX < 0 && gridY < 0;
+    fill(
+      isHighlight ? 255 : red,
+      isHighlight ? 255 : green,
+      isHighlight ? 235 : blue,
+      245
+    );
+    rect(gridX * 2, gridY * 2, 2, 2);
+  }
+
+  pop();
+}
 }
