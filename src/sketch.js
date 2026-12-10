@@ -85,6 +85,7 @@ function loadMageSpriteSet(folder) {
     idle: loadImage(`${basePath}/idle_with_staff.png`),
     walk: loadImage(`${basePath}/walk_with_staff.png`),
     attack: loadImage(`${basePath}/cast_spell_with_staff.png`),
+    hurt: loadImage(`${basePath}/hurt_with_staff.png`),
     shadow: loadImage(`${basePath}/shadow_static.png`)
   };
 }
@@ -94,7 +95,13 @@ function createPlayerView(mageClass) {
   if (!sheets) {
     throw new RangeError(`No sprite sheets are configured for mage type: ${mageClass}`);
   }
-  return new PlayerView(sheets.idle, sheets.walk, sheets.attack, sheets.shadow);
+  return new PlayerView(
+    sheets.idle,
+    sheets.walk,
+    sheets.attack,
+    sheets.shadow,
+    sheets.hurt
+  );
 }
 
 function createSpecialRoomObjects(dungeonLayout, positions) {

@@ -144,7 +144,15 @@ class Player extends Entity {
             this.frostWard = false;
             return this.health;
         }
-        return super.takeDamage(amount);
+
+        const previousHealth = this.health;
+        const result = super.takeDamage(amount);
+
+        if (this.health < previousHealth) {
+            this.hurtStartTime = millis();
+        }
+
+        return result;
     }
 }
 

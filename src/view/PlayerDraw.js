@@ -1,9 +1,10 @@
 class PlayerView {
-  constructor(idleSheet, walkSheet, attackSheet, shadowSheet) {
+  constructor(idleSheet, walkSheet, attackSheet, shadowSheet, hurtSheet) {
     this.idleSheet = idleSheet;
     this.walkSheet = walkSheet;
     this.attackSheet = attackSheet;
     this.shadowSheet = shadowSheet;
+    this.hurtSheet = hurtSheet;
     this.frameWidth = 32;
     this.frameHeight = 32;
     this.frameCount = 4;
@@ -26,22 +27,55 @@ class PlayerView {
     pop();
   }
 
-  draw(player, isMoving = false, facing = "down", isAttacking = false, attackStartTime = 0, part = "full") {
+  draw(
+    player,
+    isMoving = false,
+    facing = "down",
+    isAttacking = false,
+    attackStartTime = 0,
+    part = "full"
+  ) {
     const rowByFacing = {
       down: 0,
       left: 1,
       right: 1,
       up: 2
     };
-    const sheet = isAttacking
-      ? this.attackSheet
-      : isMoving ? this.walkSheet : this.idleSheet;
-    const frameDuration = isAttacking ? 80 : isMoving ? 120 : 320;
-    const animationTime = isAttacking ? millis() - attackStartTime : millis();
+
+    const isHurt = player.hurtStartTime !== undefined &&
+      millis() - player.hurtStartTime < 360;
+
+    const sheet = isHurt
+      ? this.hurtSheet
+      : isAttacking
+        ? this.attackSheet
+        : isMoving
+          ? this.walkSheet
+          : this.idleSheet;
+
+    const frameDuration = isHurt
+      ? 90
+      : isAttacking
+        ? 80
+        : isMoving
+          ? 120
+          : 320;
+
+    const animationTime = isHurt
+      ? millis() - player.hurtStartTime
+      : isAttacking
+        ? millis() - attackStartTime
+        : millis();
+
     const elapsedFrames = Math.floor(animationTime / frameDuration);
-    const frame = isAttacking
-      ? Math.min(this.frameCount - 1, elapsedFrames)
-      : elapsedFrames % this.frameCount;
+
+    // Hurt uses only the left column. Other animations keep cycling normally.
+    const frame = isHurt
+      ? 0
+      : isAttacking
+        ? Math.min(this.frameCount - 1, elapsedFrames)
+        : elapsedFrames % this.frameCount;
+
     const row = rowByFacing[facing] ?? rowByFacing.down;
     const flipX = facing === "left";
 
@@ -55,11 +89,20 @@ class PlayerView {
       : part === "lower"
         ? row * this.frameHeight + this.frameHeight / 2
         : row * this.frameHeight;
-    const sourceHeight = part === "full" ? this.frameHeight : this.frameHeight / 2;
+
+    const sourceHeight = part === "full"
+      ? this.frameHeight
+      : this.frameHeight / 2;
+
     const destinationY = part === "upper"
       ? -this.spriteSize / 4
-      : part === "lower" ? this.spriteSize / 4 : 0;
-    const destinationHeight = part === "full" ? this.spriteSize : this.spriteSize / 2;
+      : part === "lower"
+        ? this.spriteSize / 4
+        : 0;
+
+    const destinationHeight = part === "full"
+      ? this.spriteSize
+      : this.spriteSize / 2;
 
     image(
       sheet,
@@ -72,6 +115,7 @@ class PlayerView {
       this.frameWidth,
       sourceHeight
     );
+
     pop();
   }
 }
