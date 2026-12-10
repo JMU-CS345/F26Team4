@@ -535,11 +535,17 @@ function setupDungeon(seed = Date.now(), options = {}) {
       madeBatSwarm = true;
 
       const spawnPoint = room.enemySpawnPoints[0];
+
+      const batCount = Math.floor(Math.random() * 7) + 1;
       const batOffsets = [
-        { x: -16, y: -12 },
-        { x: 16, y: -12 },
-        { x: 0, y: 17 }
-      ];
+        { x: 0, y: 0 },
+        { x: 22, y: 0 },
+        { x: 11, y: 19 },
+        { x: -11, y: 19 },
+        { x: -22, y: 0 },
+        { x: -11, y: -19 },
+        { x: 11, y: -19 }
+      ].slice(0, batCount);
 
       return batOffsets.map((offset) => {
         const bat = new Enemy(
@@ -1107,7 +1113,7 @@ function castCombatSpell() {
     }
 
     for (const enemy of roomEnemies) {
-      if (enemy.burnTurns <= 0) continue;
+      if (!(enemy.burnTurns > 0)) continue;
 
       const burnDamage = Math.ceil(player.spellPower / 3);
       enemy.takeDamage(burnDamage);
