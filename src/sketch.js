@@ -1189,8 +1189,10 @@ function castCombatSpell() {
   const dx = player.xpos - enemy.xpos;
   const dy = player.ypos - enemy.ypos;
   const distance = Math.hypot(dx, dy);
-  const meleeRange = player.radius + enemy.radius + 8;
+    const meleeRange = player.radius + enemy.radius + 8;
+  const crowdedAttackRange = meleeRange + 24;
 
+  // If the enemy is physically close, attack normally.
   if (distance <= meleeRange) {
     enemy.attackDirection = Math.atan2(dy, dx);
     enemy.attack(player);
@@ -1206,7 +1208,10 @@ function castCombatSpell() {
     return;
   }
 
+  const previousX = enemy.xpos;
+  const previousY = enemy.ypos;
   const originalSpeed = enemy.speed;
+
   enemy.speed = 2.2;
   enemy.move(dx, dy, level, [
     player,
@@ -1214,7 +1219,39 @@ function castCombatSpell() {
   ]);
   enemy.speed = originalSpeed;
   enemy.turnMoveFrames += 1;
-}
+
+  const movedDistance = Math.hypot(
+    enemy.xpos - previousX,
+    enemy.ypos - previousY
+  );
+
+  const remainingDistance = Math.hypot(
+    player.xpos - enemy.xpos,
+    player.ypos - enemy.ypos
+  );
+
+  // If another enemy prevents movement, allow an attack from nearby.
+  // Line-of-sight prevents this fallback from hitting through walls.
+  if (
+    movedDistance < 0.1 &&
+    remainingDistance <= crowdedAttackRange &&
+    level.hasLineOfSight(
+      enemy.xpos,
+      enemy.ypos,
+      player.xpos,
+      player.ypos
+    )
+  ) {
+    enemy.attackDirection = Math.atan2(
+      player.ypos - enemy.ypos,
+      player.xpos - enemy.xpos
+    );
+    enemy.attack(player);
+    enemy.attackAnimationUntil = now + 260;
+    enemyTurnPhase = "attack";
+  }
+  }
+
 
 function updatePlayerMagicProjectile() {
   const projectile = playerMagicProjectile;
