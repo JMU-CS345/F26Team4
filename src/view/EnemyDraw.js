@@ -5,7 +5,9 @@ class EnemyView {
     push();
     noStroke();
 
-    if (enemy.enemyClass === "goblin") {
+    if (enemy.enemyClass === "bat") {
+      this.drawBat(enemy);
+    } else if (enemy.enemyClass === "goblin") {
       this.drawGoblin(enemy);
     } else {
       this.drawOtherEnemy(enemy);
@@ -21,6 +23,38 @@ class EnemyView {
   
     this.drawHealthBar(enemy);
     pop();
+  }
+
+  drawBat(enemy) {
+    const x = enemy.xpos;
+    const y = enemy.ypos + Math.sin(frameCount * 0.18 + x) * 2;
+    const wingLift = Math.sin(frameCount * 0.35 + x) * 5;
+
+    noStroke();
+
+    // Pixel wings flap up and down.
+    fill(65, 48, 100);
+    triangle(
+      x - 3, y - 2,
+      x - 19, y - 8 - wingLift,
+      x - 14, y + 7
+    );
+    triangle(
+      x + 3, y - 2,
+      x + 19, y - 8 - wingLift,
+      x + 14, y + 7
+    );
+
+    // Body and ears.
+    fill(100, 75, 145);
+    rect(x - 5, y - 5, 10, 13);
+    triangle(x - 4, y - 3, x - 5, y - 10, x, y - 4);
+    triangle(x + 4, y - 3, x + 5, y - 10, x, y - 4);
+
+    // Bright eyes.
+    fill(255, 75, 75);
+    rect(x - 3, y - 2, 2, 2);
+    rect(x + 1, y - 2, 2, 2);
   }
 
   drawGoblin(enemy) {

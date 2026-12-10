@@ -522,12 +522,40 @@ function setupDungeon(seed = Date.now(), options = {}) {
   // Create enemies at the spawn points defined in each dungeon room.
   const enemyTypes = [
     EnemiesClass.GOBLIN,
-    EnemiesClass.SKELETON,
+    EnemiesClass.SKELETON
   ];
   let enemyIndex = 0;
+  let madeBatSwarm = false;
 
   enemies = dungeonLayout.rooms.flatMap((room) => {
-    const roomPosition = positions[room.id];
+    const roomPosition = dungeonGeometry.positions[room.id];
+
+    // Use the first enemy room as a three-bat swarm for testing.
+    if (room.type === "enemy" && !madeBatSwarm) {
+      madeBatSwarm = true;
+
+      const spawnPoint = room.enemySpawnPoints[0];
+      const batOffsets = [
+        { x: -16, y: -12 },
+        { x: 16, y: -12 },
+        { x: 0, y: 17 }
+      ];
+
+      return batOffsets.map((offset) => {
+        const bat = new Enemy(
+          EnemiesClass.BAT,
+          roomPosition.x + spawnPoint.x + offset.x,
+          roomPosition.y + spawnPoint.y + offset.y
+        );
+
+        bat.radius = 8;
+        bat.roomId = room.id;
+        bat.spawnX = bat.xpos;
+        bat.spawnY = bat.ypos;
+        bat.speed = 0.5;
+        return bat;
+      });
+    }
 
     return room.enemySpawnPoints.map((point) => {
       const enemyType = enemyTypes[enemyIndex % enemyTypes.length];
@@ -538,6 +566,7 @@ function setupDungeon(seed = Date.now(), options = {}) {
         roomPosition.x + point.x,
         roomPosition.y + point.y
       );
+
       enemy.roomId = room.id;
       enemy.spawnX = enemy.xpos;
       enemy.spawnY = enemy.ypos;
@@ -545,6 +574,7 @@ function setupDungeon(seed = Date.now(), options = {}) {
       return enemy;
     });
   });
+
   preparedEnemyRoomIds = new Set();
 
   combatActive = false;
