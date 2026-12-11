@@ -211,6 +211,9 @@ class DungeonView {
                 enemyView.drawFireBlast(fireBlastAnimation);
             }
         }
+        if (mindSpellAnimation) {
+            enemyView.drawMindSpell(mindSpellAnimation);
+        }
         playerView.drawShadow(player);
         this.drawWalls(walls, true);
         playerView.draw(

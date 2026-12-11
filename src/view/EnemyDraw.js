@@ -329,6 +329,40 @@ drawPlayerMagicProjectile(projectile, mageClass, sizeScale = 1) {
   pop();
 }
 
+drawMindSpell(animation) {
+  if (animation.phase === "projectile") {
+    this.drawPlayerMagicProjectile(animation, MageClass.MINDMAGE, 1.35);
+    return;
+  }
+
+  const progress = Math.min(
+    1,
+    (millis() - animation.startedAt) / animation.duration
+  );
+  const pulse = 1 - progress;
+  const radius = 20 + progress * 34;
+
+  push();
+  translate(animation.target.xpos, animation.target.ypos);
+  rotate(progress * TWO_PI);
+  noFill();
+  stroke(205, 115, 255, 230 * pulse);
+  strokeWeight(3);
+  ellipse(0, 0, radius * 2, radius * 1.4);
+  ellipse(0, 0, radius * 1.4, radius * 2);
+
+  noStroke();
+  for (let index = 0; index < 8; index += 1) {
+    const angle = index * TWO_PI / 8;
+    const moteX = Math.cos(angle) * radius;
+    const moteY = Math.sin(angle) * radius;
+
+    fill(225, 175, 255, 240 * pulse);
+    circle(moteX, moteY, 5);
+  }
+  pop();
+}
+
 drawFireBlast(animation) {
   const progress = Math.min(
     1,

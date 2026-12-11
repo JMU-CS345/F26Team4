@@ -32,6 +32,7 @@ let activeEnemyTurn = null;
 let enemyTurnPhase = "";
 let playerMagicProjectile = null;
 let fireBlastAnimation = null;
+let mindSpellAnimation = null;
 
 const COMBAT_START_RANGE = 300;
 const ENEMY_TURN_DELAY = 200;
@@ -616,6 +617,7 @@ function setupDungeon(seed = Date.now(), options = {}) {
   arrows = [];
   playerMagicProjectile = null;
   fireBlastAnimation = null;
+  mindSpellAnimation = null;
   enemyTurnHasLaunchedProjectiles = false;
 
   for (const enemy of enemies) {
@@ -809,6 +811,7 @@ function drawDungeon() {
   updateEnemyTurnAnimation();
   updatePlayerMagicProjectile();
   updateFireBlastAnimation();
+  updateMindSpellAnimation();
   updateEnemyTurnAnimation();
   updateStatChangePopups();
   background(37, 19, 26);
@@ -895,7 +898,11 @@ function drawCombatStatus() {
   for (const enemy of roomEnemies) {
     const effects = [];
     if (enemy.burnTurns > 0) effects.push(`burning: ${enemy.burnTurns}`);
-    if (enemy.skipNextTurn) effects.push("mind-locked");
+    if (enemy.skipMoves > 0) {
+      effects.push(`mind-locked: ${enemy.skipMoves} moves`);
+    } else if (enemy.skipNextTurn) {
+      effects.push("mind-locked");
+    }
 
     const status = effects.length > 0 ? ` (${effects.join(", ")})` : "";
     text(
@@ -1125,13 +1132,29 @@ function castCombatSpell() {
     target.burnTurns = 2;
     console.log(`${target.name} is burning.`);
   } else if (player.mageClass === MageClass.MINDMAGE) {
-    target.takeDamage(Math.ceil(player.spellPower / 2));
-    target.skipNextTurn = Math.random() < 0.5;
-    console.log(
-      target.skipNextTurn
-        ? `${target.name} forgot its next move!`
-        : `${target.name} resisted the mind spell.`
-    );
+    const dx = target.xpos - player.xpos;
+    const dy = target.ypos - player.ypos;
+    const distance = Math.hypot(dx, dy) || 1;
+
+    playerController.facing =
+      Math.abs(dx) > Math.abs(dy)
+        ? dx < 0 ? "left" : "right"
+        : dy < 0 ? "up" : "down";
+
+    playerController.attack(level);
+    playerTurn = false;
+
+    mindSpellAnimation = {
+      phase: "projectile",
+      x: player.xpos + (dx / distance) * 24,
+      y: player.ypos + (dy / distance) * 24,
+      vx: dx / distance,
+      vy: dy / distance,
+      speed: 9,
+      target,
+      damage: Math.ceil(player.spellPower / 2),
+      duration: 520
+    };
   } else if (player.mageClass === MageClass.ICEMAGE) {
     player.frostWard = true;
     console.log("Frost Ward will block the next hit.");
@@ -1311,6 +1334,11 @@ function castCombatSpell() {
     const enemy = enemyTurnQueue.shift();
     if (!enemy.isAlive) continue;
 
+    if (enemy.skipMoves > 0) {
+      enemy.skipMoves -= 1;
+      continue;
+    }
+
     if (enemy.skipNextTurn) {
       enemy.skipNextTurn = false;
       continue;
@@ -1452,6 +1480,49 @@ function updatePlayerMagicProjectile() {
 }
 
 
+function updateMindSpellAnimation() {
+  const animation = mindSpellAnimation;
+  if (!animation) return;
+
+  if (animation.phase === "projectile") {
+    if (!animation.target.isAlive) {
+      mindSpellAnimation = null;
+      beginEnemyTurn();
+      return;
+    }
+
+    const dx = animation.target.xpos - animation.x;
+    const dy = animation.target.ypos - animation.y;
+    const distance = Math.hypot(dx, dy);
+
+    if (distance <= animation.speed + animation.target.radius) {
+      animation.x = animation.target.xpos;
+      animation.y = animation.target.ypos;
+      animation.phase = "impact";
+      animation.startedAt = millis();
+      return;
+    }
+
+    animation.vx = dx / distance;
+    animation.vy = dy / distance;
+    animation.x += animation.vx * animation.speed;
+    animation.y += animation.vy * animation.speed;
+    return;
+  }
+
+  if (millis() - animation.startedAt < animation.duration) return;
+
+  if (animation.target.isAlive) {
+    animation.target.takeDamage(animation.damage);
+    animation.target.skipMoves = 2;
+    console.log(`${animation.target.name} forgot its next 2 moves!`);
+  }
+
+  mindSpellAnimation = null;
+  beginEnemyTurn();
+}
+
+
 function keyPressed(event) {
   if (gameState !== "game") return true;
 
@@ -1549,7 +1620,7 @@ function keyPressed(event) {
     return false;
   }
 
-  if (actionUsed) {
+  if (actionUsed && !mindSpellAnimation) {
     beginEnemyTurn();
   }
 
