@@ -26,11 +26,10 @@ function addItem(item) {
             slot[1] = slot[2];
             slot[2] = item;
         }
-    } else if (type == HealPotion || type == ManaPotion) {
-        slot.add(item.getCount());
     } else {
         slot.drop();
         inventory.set(type, item);
     }
 
+    player.updateStats();
 }
