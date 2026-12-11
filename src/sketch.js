@@ -925,10 +925,20 @@ function drawCombatStatus() {
     (enemy) => enemy.roomId === activeCombatRoomId && enemy.isAlive
   );
 
+  const lineHeight = 18;
+  const enemyLineCount = roomEnemies.reduce((total, enemy) => {
+    const hasStatus = enemy.burnTurns > 0 ||
+      enemy.skipMoves > 0 ||
+      enemy.skipNextTurn;
+    return total + 1 + (hasStatus ? 1 : 0);
+  }, 0);
+
   const panelWidth = Math.min(290, width - 16);
   const x = width - panelWidth - 8;
-  const lineHeight = 19;
-  const panelHeight = 102 + roomEnemies.length * lineHeight + (player.frostWard ? lineHeight : 0);
+  const panelHeight =
+    116 +
+    enemyLineCount * lineHeight +
+    (player.frostWard ? lineHeight : 0);
   const y = Math.max(8, height - panelHeight - 12);
 
   push();
@@ -938,32 +948,37 @@ function drawCombatStatus() {
 
   fill(255);
   textAlign(LEFT, TOP);
-  textSize(14);
+  textSize(13);
   text(playerTurn ? "Your turn" : "Enemy turn", x + 10, y + 8);
 
-  textSize(12);
-  text("Space: attack   H: heal", x + 10, y + 29);
-  text("M: mana   1: spell   2: blast", x + 10, y + 46);
-  text("R: try to escape", x + 10, y + 63);
+  textSize(10);
+  text("Left/Right: choose target", x + 10, y + 29);
+  text("Space: attack   1: spell", x + 10, y + 47);
+  text("2: blast   H: heal   M: mana", x + 10, y + 65);
+  text("R: try to escape", x + 10, y + 83);
 
+  let rowY = y + 105;
 
-  let rowY = y + 68;
   for (const enemy of roomEnemies) {
-    const effects = [];
-    if (enemy.burnTurns > 0) effects.push(`burning: ${enemy.burnTurns}`);
-    if (enemy.skipMoves > 0) {
-      effects.push(`mind-locked: ${enemy.skipMoves} moves`);
-    } else if (enemy.skipNextTurn) {
-      effects.push("mind-locked");
-    }
-
-    const status = effects.length > 0 ? ` (${effects.join(", ")})` : "";
     text(
-      `${enemy.name}: ${Math.ceil(enemy.health)}/${enemy.maxHealth}${status}`,
+      `${enemy.name}: ${Math.ceil(enemy.health)}/${enemy.maxHealth}`,
       x + 10,
       rowY
     );
     rowY += lineHeight;
+
+    const effects = [];
+    if (enemy.burnTurns > 0) effects.push(`Burn ${enemy.burnTurns}`);
+    if (enemy.skipMoves > 0) {
+      effects.push(`Mind lock ${enemy.skipMoves}`);
+    } else if (enemy.skipNextTurn) {
+      effects.push("Mind locked");
+    }
+
+    if (effects.length > 0) {
+      text(effects.join("  "), x + 10, rowY);
+      rowY += lineHeight;
+    }
   }
 
   if (player.frostWard) {
