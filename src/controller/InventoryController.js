@@ -3,24 +3,30 @@ let itemSelected = null;
 let slots = [];
 
 function inventoryButton() {
+    slots = [];
     let slotSize = width / 16;
     let padding = slotSize / 8;
     let startX = width / 16;
     let startY = width / 16;
 
-    let inventoryOpen = createButton("INVENTORY");
-    inventoryOpen.size(width / 10, height / 20);
-    inventoryOpen.position(0, inventoryOpen.height * 2);
-    inventoryOpen.style("background-color", color(210, 247, 232));
-    inventoryOpen.style("font-family", "Georgia")
-    inventoryOpen.style('border-radius', '8px'); 
-    inventoryOpen.style('cursor', 'pointer');
+    // let inventoryOpen = createButton("INVENTORY");
+    // inventoryOpen.size(width / 10, height / 20);
+    // inventoryOpen.position(0, inventoryOpen.height * 2);
+    // inventoryOpen.style("background-color", color(210, 247, 232));
+    // inventoryOpen.style("font-family", "Georgia")
+    // inventoryOpen.style('border-radius', '8px'); 
+    // inventoryOpen.style('cursor', 'pointer');
+    // inventoryOpen.show();
 
     inventoryOpen.mousePressed(() => {
         if (inventoryToggle) {
             inventoryToggle = false;
+            OptionsButton.show();
+            save.show();
         } else {
             inventoryToggle = true;
+            OptionsButton.hide();
+            save.hide();
         }
     });
 

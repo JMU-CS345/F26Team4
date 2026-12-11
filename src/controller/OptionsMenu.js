@@ -29,7 +29,8 @@ function CreateOptionsButton() {
     OptionsButton.position(580, height - 32);
     OptionsButton.size(100, 25);
     OptionsButton.style('background-color', '#af4c4c');
-    OptionsButton.style('border-radius', '12px');
+    OptionsButton.style("font-family", '"Press Start 2P", monospace');
+    OptionsButton.style('border-radius', '0');
     OptionsButton.hide();
     
 }

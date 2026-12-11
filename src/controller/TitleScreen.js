@@ -6,6 +6,7 @@ let generateSeedDungeonButton;
 let fireButton;
 let iceButton;
 let mindButton;
+let inventoryOpen;
 let mageType;
 let mageSelectError = "";
 let startTime;
@@ -51,7 +52,7 @@ function setup() {
     const menuButtonWidth = Math.min(180, width - 32);
     startButton = createButton("START GAME").parent(gameContainer);
     startButton.size(menuButtonWidth, 40);
-    startButton.position((width - menuButtonWidth) / 2, height * 0.58);
+    startButton.position((width - menuButtonWidth) / 2, height * 0.58); //.58
     startButton.style("background-color", color(52, 235, 113));
     startButton.style("font-family", "Georgia")
     startButton.style('border-radius', '8px');
@@ -101,13 +102,16 @@ function setup() {
     //     gameState = "stats"
 
     OptionsButton.mousePressed(() => {
-        if (gameState === "game") {
-            gameState = "stats";
-        }
-        else if (gameState === "stats") {
-            gameState = "game";
-        }
-    });
+    if (gameState === "game") {
+        gameState = "stats";
+        save.hide();
+        inventoryOpen.hide();
+    } else if (gameState === "stats") {
+        gameState = "game";
+        save.show();
+        inventoryOpen.show();
+    }
+});
 
 
 
@@ -177,11 +181,12 @@ function setup() {
     seedEntryInput.hide();
 
     deathButton = createButton("Main Menu");
-    deathButton.position((width / 2) + 25);
+    deathButton.position((width / 2) + 75, height * 0.55);
     deathButton.size(150, 75);
     deathButton.style("background-color", color(92, 176, 255));
-    deathButton.style("font-family", "Georgia")
-    deathButton.style('border-radius', '8px');
+    deathButton.style("font-family", '"Press Start 2P", monospace');
+    deathButton.style("text-align", "center");
+    deathButton.style('border-radius', '0');
     deathButton.style('cursor', 'pointer');
     deathButton.mousePressed(() => {
         deathButton.hide();
@@ -190,7 +195,21 @@ function setup() {
     });
     deathButton.hide();
 
+
+    inventoryOpen = createButton("INVENTORY");
+    inventoryOpen.size(width / 10, height / 20);
+    inventoryOpen.position(0, inventoryOpen.height * 2);
+    inventoryOpen.style("background-color", color(210, 247, 232));
+    inventoryOpen.style("font-family", '"Press Start 2P", monospace');
+    inventoryOpen.style("text-align", "center");
+    inventoryOpen.style('border-radius', '0');
+    inventoryOpen.style('cursor', 'pointer');
+    inventoryOpen.hide();
+    inventoryButton();
+
 }
+
+   
 
 function layoutGameUI() {
     if (!startButton) {
