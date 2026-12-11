@@ -11,6 +11,7 @@ function drawDeathScreen() {
     text("Floors Cleared: " + floorsCleared, width / 2, 400); //350 / 5
     OptionsButton.hide();
     inventoryOpen.hide();
+    if (save) save.hide();
 
 
 

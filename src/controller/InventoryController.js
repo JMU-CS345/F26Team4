@@ -3,6 +3,7 @@ let itemSelected = null;
 let slots = [];
 
 function inventoryButton() {
+    slots = [];
     let slotSize = width / 16;
     let padding = slotSize / 8;
     let startX = width / 16;
@@ -20,8 +21,12 @@ function inventoryButton() {
     inventoryOpen.mousePressed(() => {
         if (inventoryToggle) {
             inventoryToggle = false;
+            OptionsButton.show();
+            save.show();
         } else {
             inventoryToggle = true;
+            OptionsButton.hide();
+            save.hide();
         }
     });
 

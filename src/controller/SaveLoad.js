@@ -1,20 +1,39 @@
 let saveOne;
 let saveTwo;
 let saveThree;
+let save;
+let saveMenuOpen = false;
+let saveMenuAction = "SAVE";
 
 function saveButton() {
-    let save = createButton("SAVE").parent(gameContainer);
+    save= createButton("SAVE").parent(gameContainer);
     save.size(width / 16, height / 20);
     save.position(0, save.height);
     save.style("background-color", color(210, 247, 232));
     save.style('cursor', 'pointer');
 
     save.mousePressed(() => {
-        saveButtons();
+        if (saveMenuOpen) {
+            saveOne.hide();
+            saveTwo.hide();
+            saveThree.hide();
+            saveMenuOpen = false;
+        } else {
+            saveButtons("SAVE");
+        }
     });
 }
 
 function saveButtons(action) {
+    saveMenuAction = action;
+    saveMenuOpen = true;
+
+    if (saveOne) {
+        saveOne.show();
+        saveTwo.show();
+        saveThree.show();
+        return;
+    }
 
     saveOne = createButton("SAVE ONE").parent(gameContainer);
     saveOne.size(width / 5, height / 8);
@@ -23,7 +42,7 @@ function saveButtons(action) {
     saveOne.style('cursor', 'pointer');
 
     saveOne.mousePressed(() => {
-        if (action === "LOAD") {
+        if (saveMenuAction === "LOAD") {
             loadGame(0);
         } else {
             saveGame(0);
@@ -37,7 +56,7 @@ function saveButtons(action) {
     saveTwo.style('cursor', 'pointer');
 
     saveTwo.mousePressed(() => {
-        if (action === "LOAD") {
+        if (saveMenuAction === "LOAD") {
             loadGame(1);
         } else {
             saveGame(1);
@@ -51,7 +70,7 @@ function saveButtons(action) {
     saveThree.style('cursor', 'pointer');
 
     saveThree.mousePressed(() => {
-        if (action === "LOAD") {
+        if (saveMenuAction === "LOAD") {
             loadGame(2);
         } else {
             saveGame(2);
@@ -77,6 +96,7 @@ function saveGame(file) {
     saveOne.hide();
     saveTwo.hide();
     saveThree.hide();
+    saveMenuOpen = false;
 }
 
 function loadGame(file) {
@@ -107,4 +127,5 @@ function loadGame(file) {
     saveOne.hide();
     saveTwo.hide();
     saveThree.hide();
+    saveMenuOpen = false;
 }

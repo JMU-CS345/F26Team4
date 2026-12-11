@@ -6,6 +6,7 @@ let generateSeedDungeonButton;
 let fireButton;
 let iceButton;
 let mindButton;
+let inventoryOpen;
 let mageType;
 let mageSelectError = "";
 let startTime;
@@ -101,13 +102,16 @@ function setup() {
     //     gameState = "stats"
 
     OptionsButton.mousePressed(() => {
-        if (gameState === "game") {
-            gameState = "stats";
-        }
-        else if (gameState === "stats") {
-            gameState = "game";
-        }
-    });
+    if (gameState === "game") {
+        gameState = "stats";
+        save.hide();
+        inventoryOpen.hide();
+    } else if (gameState === "stats") {
+        gameState = "game";
+        save.show();
+        inventoryOpen.show();
+    }
+});
 
 
 
@@ -195,10 +199,11 @@ function setup() {
     inventoryOpen.size(width / 10, height / 20);
     inventoryOpen.position(0, inventoryOpen.height * 2);
     inventoryOpen.style("background-color", color(210, 247, 232));
-    inventoryOpen.style("font-family", "Georgia")
-    inventoryOpen.style('border-radius', '8px'); 
+    inventoryOpen.style("font-family", '"Press Start 2P", monospace');
+    inventoryOpen.style('border-radius', '0');
     inventoryOpen.style('cursor', 'pointer');
     inventoryOpen.hide();
+    inventoryButton();
 
 }
 

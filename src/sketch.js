@@ -541,6 +541,7 @@ function setupDungeon(seed = Date.now(), options = {}) {
 
   seedInput.value(String(dungeonLayout.seed));
   seedInput.show();
+  seedInput.hide();
 
 }
 
@@ -565,7 +566,7 @@ function drawDungeon() {
     statChangePopups
   );
 
-  push();
+  /*push();
   noStroke();
   fill(17, 23, 34, 220);
   rect(8, 8, 205, 32, 6);
@@ -574,7 +575,12 @@ function drawDungeon() {
   textSize(16);
   text("Seed:", 16, 24);
   pop();
-  OptionsButton.show()
+  */
+  if (inventoryToggle) {
+    OptionsButton.hide();
+  } else {
+    OptionsButton.show();
+  }
 
   const barWidth = Math.min(400, width - 50);
   const healthBarX = 25;
