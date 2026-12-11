@@ -277,7 +277,7 @@ class EnemyView {
     pop();
   }
 
-drawPlayerMagicProjectile(projectile, mageClass) {
+drawPlayerMagicProjectile(projectile, mageClass, sizeScale = 1) {
   const colors = {
     fire: [255, 105, 35],
     ice: [85, 220, 255],
@@ -292,6 +292,7 @@ drawPlayerMagicProjectile(projectile, mageClass) {
   push();
   translate(projectile.x, projectile.y);
   rotate(angle);
+  scale(sizeScale);
   noStroke();
   rectMode(CENTER);
 

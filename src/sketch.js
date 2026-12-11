@@ -1141,7 +1141,11 @@ function castCombatSpell() {
   }
 
   function castFireBlast() {
-    if (player.mageClass !== MageClass.FIREMAGE || fireBlastAnimation) {
+    if (
+      player.mageClass !== MageClass.FIREMAGE ||
+      fireBlastAnimation ||
+      playerMagicProjectile
+    ) {
       return false;
     }
 
@@ -1153,12 +1157,14 @@ function castCombatSpell() {
     const target = roomEnemies
       .map((enemy) => ({
         enemy,
+        dx: enemy.xpos - player.xpos,
+        dy: enemy.ypos - player.ypos,
         distance: Math.hypot(
-          player.xpos - enemy.xpos,
-          player.ypos - enemy.ypos
+          enemy.xpos - player.xpos,
+          enemy.ypos - player.ypos
         )
       }))
-      .sort((a, b) => a.distance - b.distance)[0].enemy;
+      .sort((a, b) => a.distance - b.distance)[0];
 
     const manaCost = 35;
     if (player.mana < manaCost) {
@@ -1169,12 +1175,26 @@ function castCombatSpell() {
     player.mana -= manaCost;
     playerTurn = false;
 
+    playerController.facing =
+      Math.abs(target.dx) > Math.abs(target.dy)
+        ? target.dx < 0 ? "left" : "right"
+        : target.dy < 0 ? "up" : "down";
+
+    playerController.attack(level);
+
+    const distance = Math.hypot(target.dx, target.dy);
+    const directionX = target.dx / distance;
+    const directionY = target.dy / distance;
+
     fireBlastAnimation = {
-      x: target.xpos,
-      y: target.ypos,
-      target,
+      phase: "projectile",
+      x: player.xpos + directionX * 24,
+      y: player.ypos + directionY * 24,
+      vx: directionX,
+      vy: directionY,
+      speed: 9,
+      target: target.enemy,
       roomEnemies,
-      startedAt: millis(),
       duration: 600,
       splashRadius: 110,
       damage: player.spellPower
@@ -1183,13 +1203,35 @@ function castCombatSpell() {
     return true;
   }
 
-
   function updateFireBlastAnimation() {
     if (!fireBlastAnimation) return;
 
     const animation = fireBlastAnimation;
-    const progress = (millis() - animation.startedAt) / animation.duration;
 
+    if (animation.phase === "projectile") {
+      const dx = animation.target.xpos - animation.x;
+      const dy = animation.target.ypos - animation.y;
+      const distance = Math.hypot(dx, dy);
+
+      if (
+        !animation.target.isAlive ||
+        distance <= animation.speed + animation.target.radius
+      ) {
+        animation.x = animation.target.xpos;
+        animation.y = animation.target.ypos;
+        animation.phase = "ring";
+        animation.startedAt = millis();
+        return;
+      }
+
+      animation.vx = dx / distance;
+      animation.vy = dy / distance;
+      animation.x += animation.vx * animation.speed;
+      animation.y += animation.vy * animation.speed;
+      return;
+    }
+
+    const progress = (millis() - animation.startedAt) / animation.duration;
     if (progress < 1) return;
 
     if (animation.target.isAlive) {

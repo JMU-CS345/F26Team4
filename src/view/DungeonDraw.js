@@ -201,7 +201,15 @@ class DungeonView {
             );
         }
         if (fireBlastAnimation) {
-            enemyView.drawFireBlast(fireBlastAnimation);
+            if (fireBlastAnimation.phase === "projectile") {
+                enemyView.drawPlayerMagicProjectile(
+                    fireBlastAnimation,
+                    player.mageClass,
+                    1.5
+                );
+            } else {
+                enemyView.drawFireBlast(fireBlastAnimation);
+            }
         }
         playerView.drawShadow(player);
         this.drawWalls(walls, true);
