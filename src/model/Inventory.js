@@ -4,8 +4,6 @@ inventory.set(Armor, new Armor("Iron Armor", "Protects", 10));
 inventory.set(Melee, null);
 inventory.set(Magic, null);
 inventory.set(Perk, [null, null, null]);
-inventory.set(HealPotion, new HealPotion("Health Potion", "Replenishes Health", 10, 3));
-inventory.set(ManaPotion, new ManaPotion("Mana Potion", "Replenishes Mana", 5, 0));
 
 function addItem(item) {
     let type = item.itemType;
