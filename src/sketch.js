@@ -31,6 +31,7 @@ let enemyTurnQueue = [];
 let activeEnemyTurn = null;
 let enemyTurnPhase = "";
 let playerMagicProjectile = null;
+let fireBlastAnimation = null;
 
 const COMBAT_START_RANGE = 300;
 const ENEMY_TURN_DELAY = 200;
@@ -614,6 +615,7 @@ function setupDungeon(seed = Date.now(), options = {}) {
   
   arrows = [];
   playerMagicProjectile = null;
+  fireBlastAnimation = null;
   enemyTurnHasLaunchedProjectiles = false;
 
   for (const enemy of enemies) {
@@ -806,6 +808,7 @@ function drawDungeon() {
   updateArrows();
   updateEnemyTurnAnimation();
   updatePlayerMagicProjectile();
+  updateFireBlastAnimation();
   updateEnemyTurnAnimation();
   updateStatChangePopups();
   background(37, 19, 26);
@@ -1138,7 +1141,9 @@ function castCombatSpell() {
   }
 
   function castFireBlast() {
-    if (player.mageClass !== MageClass.FIREMAGE) return false;
+    if (player.mageClass !== MageClass.FIREMAGE || fireBlastAnimation) {
+      return false;
+    }
 
     const roomEnemies = enemies.filter(
       (enemy) => enemy.roomId === activeCombatRoomId && enemy.isAlive
@@ -1156,30 +1161,56 @@ function castCombatSpell() {
       .sort((a, b) => a.distance - b.distance)[0].enemy;
 
     const manaCost = 35;
-    const splashRadius = 110;
-
     if (player.mana < manaCost) {
       console.log("Not enough mana for Fire Blast.");
       return false;
     }
 
     player.mana -= manaCost;
+    playerTurn = false;
 
-    for (const enemy of roomEnemies) {
-      const distanceFromTarget = Math.hypot(
-        enemy.xpos - target.xpos,
-        enemy.ypos - target.ypos
+    fireBlastAnimation = {
+      x: target.xpos,
+      y: target.ypos,
+      target,
+      roomEnemies,
+      startedAt: millis(),
+      duration: 600,
+      splashRadius: 110,
+      damage: player.spellPower
+    };
+
+    return true;
+  }
+
+
+  function updateFireBlastAnimation() {
+    if (!fireBlastAnimation) return;
+
+    const animation = fireBlastAnimation;
+    const progress = (millis() - animation.startedAt) / animation.duration;
+
+    if (progress < 1) return;
+
+    if (animation.target.isAlive) {
+      animation.target.takeDamage(animation.damage * 2);
+    }
+
+    for (const enemy of animation.roomEnemies) {
+      if (!enemy.isAlive || enemy === animation.target) continue;
+
+      const distance = Math.hypot(
+        enemy.xpos - animation.x,
+        enemy.ypos - animation.y
       );
 
-      if (enemy === target) {
-        enemy.takeDamage(player.spellPower * 2);
-      } else if (distanceFromTarget <= splashRadius) {
-        enemy.takeDamage(player.spellPower);
+      if (distance <= animation.splashRadius) {
+        enemy.takeDamage(animation.damage);
       }
     }
 
-    console.log(`${target.name} is hit by Fire Blast and nearby enemies take splash damage.`);
-    return true;
+    fireBlastAnimation = null;
+    beginEnemyTurn();
   }
 
   function beginEnemyTurn() {
@@ -1472,7 +1503,8 @@ function keyPressed(event) {
   } else if (pressedKey === "1") {
     actionUsed = castCombatSpell();
   } else if (pressedKey === "2") {
-    actionUsed = castFireBlast();
+    castFireBlast();
+    return false;
   }
 
   if (actionUsed) {

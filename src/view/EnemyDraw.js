@@ -327,4 +327,57 @@ drawPlayerMagicProjectile(projectile, mageClass) {
 
   pop();
 }
+
+drawFireBlast(animation) {
+  const progress = Math.min(
+    1,
+    (millis() - animation.startedAt) / animation.duration
+  );
+  const radius = 12 + animation.splashRadius * progress;
+  const pixelSize = 8;
+
+  push();
+  noStroke();
+
+  // Expanding pixelated fire ring.
+  for (let gridY = -Math.ceil(radius / pixelSize);
+    gridY <= Math.ceil(radius / pixelSize);
+    gridY += 1) {
+    for (let gridX = -Math.ceil(radius / pixelSize);
+      gridX <= Math.ceil(radius / pixelSize);
+      gridX += 1) {
+      const distance = Math.hypot(
+        gridX * pixelSize,
+        gridY * pixelSize
+      );
+
+      if (distance < radius - pixelSize || distance > radius) continue;
+
+      const flicker = (gridX + gridY + frameCount) % 3;
+      fill(
+        255,
+        flicker === 0 ? 220 : 105,
+        20,
+        230 * (1 - progress * 0.45)
+      );
+      rect(
+        animation.x + gridX * pixelSize,
+        animation.y + gridY * pixelSize,
+        pixelSize,
+        pixelSize
+      );
+    }
+  }
+
+  // Bright pixel burst at the center.
+  fill(255, 225, 75, 220 * (1 - progress));
+  rect(animation.x, animation.y, 16, 16);
+  fill(255, 120, 25, 230 * (1 - progress));
+  rect(animation.x - 8, animation.y, 8, 8);
+  rect(animation.x + 8, animation.y, 8, 8);
+  rect(animation.x, animation.y - 8, 8, 8);
+  rect(animation.x, animation.y + 8, 8, 8);
+
+  pop();
+}
 }

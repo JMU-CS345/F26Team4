@@ -200,6 +200,9 @@ class DungeonView {
                 player.mageClass
             );
         }
+        if (fireBlastAnimation) {
+            enemyView.drawFireBlast(fireBlastAnimation);
+        }
         playerView.drawShadow(player);
         this.drawWalls(walls, true);
         playerView.draw(
