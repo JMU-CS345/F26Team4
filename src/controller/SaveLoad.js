@@ -10,6 +10,7 @@ function saveButton() {
     save.size(width / 16, height / 20);
     save.position(0, save.height);
     save.style("background-color", color(210, 247, 232));
+    save.style("text-align", "center");
     save.style('cursor', 'pointer');
 
     save.mousePressed(() => {
@@ -39,6 +40,7 @@ function saveButtons(action) {
     saveOne.size(width / 5, height / 8);
     saveOne.position(width / 2 - saveOne.width / 2, height * 1/4);
     saveOne.style("background-color", color(66, 135, 245));
+    saveOne.style("text-align", "center");
     saveOne.style('cursor', 'pointer');
 
     saveOne.mousePressed(() => {
@@ -53,6 +55,7 @@ function saveButtons(action) {
     saveTwo.size(width / 5, height / 8);
     saveTwo.position(width / 2 - saveTwo.width / 2, height *  2/4);
     saveTwo.style("background-color", color(138, 67, 209));
+    saveTwo.style("text-align", "center");
     saveTwo.style('cursor', 'pointer');
 
     saveTwo.mousePressed(() => {
@@ -67,6 +70,7 @@ function saveButtons(action) {
     saveThree.size(width / 5, height / 8);
     saveThree.position(width / 2 - saveThree.width / 2, height * 3/4);
     saveThree.style("background-color", color(209, 56, 199));
+    saveThree.style("text-align", "center");
     saveThree.style('cursor', 'pointer');
 
     saveThree.mousePressed(() => {

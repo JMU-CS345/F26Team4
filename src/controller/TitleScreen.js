@@ -184,8 +184,9 @@ function setup() {
     deathButton.position((width / 2) + 75, height * 0.55);
     deathButton.size(150, 75);
     deathButton.style("background-color", color(92, 176, 255));
-    deathButton.style("font-family", "Georgia")
-    deathButton.style('border-radius', '8px');
+    deathButton.style("font-family", '"Press Start 2P", monospace');
+    deathButton.style("text-align", "center");
+    deathButton.style('border-radius', '0');
     deathButton.style('cursor', 'pointer');
     deathButton.mousePressed(() => {
         deathButton.hide();
@@ -200,6 +201,7 @@ function setup() {
     inventoryOpen.position(0, inventoryOpen.height * 2);
     inventoryOpen.style("background-color", color(210, 247, 232));
     inventoryOpen.style("font-family", '"Press Start 2P", monospace');
+    inventoryOpen.style("text-align", "center");
     inventoryOpen.style('border-radius', '0');
     inventoryOpen.style('cursor', 'pointer');
     inventoryOpen.hide();
