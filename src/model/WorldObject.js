@@ -64,10 +64,10 @@ const GOLD_DROP_MAX = 10;
 
 // Cumulative thresholds: 10% gold, 5% health potion, 5% mana potion, 5% key.
 const BARREL_DROP_TABLE = Object.freeze([
-    { type: "gold", chance: 0.10 },
-    { type: "healthPotion", chance: 0.05 },
-    { type: "manaPotion", chance: 0.05 },
-    { type: "key", chance: 0.05 }
+    { type: "gold", chance: 0.15 },
+    { type: "healthPotion", chance: 0.04 },
+    { type: "manaPotion", chance: 0.04 },
+    { type: "key", chance: 0.03 }
 ]);
 
 const DROPPED_ITEM_SPRITES = Object.freeze({
