@@ -869,7 +869,7 @@ function drawCombatStatus() {
   const panelWidth = Math.min(290, width - 16);
   const x = width - panelWidth - 8;
   const lineHeight = 19;
-  const panelHeight = 82 + roomEnemies.length * lineHeight + (player.frostWard ? lineHeight : 0);
+  const panelHeight = 102 + roomEnemies.length * lineHeight + (player.frostWard ? lineHeight : 0);
   const y = Math.max(8, height - panelHeight - 12);
 
   push();
@@ -884,7 +884,8 @@ function drawCombatStatus() {
 
   textSize(12);
   text("Space: attack   H: heal", x + 10, y + 29);
-text("M: mana   1: spell", x + 10, y + 46);
+  text("M: mana   1: spell   2: blast", x + 10, y + 46);
+  text("R: try to escape", x + 10, y + 63);
 
 
   let rowY = y + 68;
@@ -1134,6 +1135,51 @@ function castCombatSpell() {
   }
 
   return true;
+  }
+
+  function castFireBlast() {
+    if (player.mageClass !== MageClass.FIREMAGE) return false;
+
+    const roomEnemies = enemies.filter(
+      (enemy) => enemy.roomId === activeCombatRoomId && enemy.isAlive
+    );
+    if (roomEnemies.length === 0) return false;
+
+    const target = roomEnemies
+      .map((enemy) => ({
+        enemy,
+        distance: Math.hypot(
+          player.xpos - enemy.xpos,
+          player.ypos - enemy.ypos
+        )
+      }))
+      .sort((a, b) => a.distance - b.distance)[0].enemy;
+
+    const manaCost = 35;
+    const splashRadius = 110;
+
+    if (player.mana < manaCost) {
+      console.log("Not enough mana for Fire Blast.");
+      return false;
+    }
+
+    player.mana -= manaCost;
+
+    for (const enemy of roomEnemies) {
+      const distanceFromTarget = Math.hypot(
+        enemy.xpos - target.xpos,
+        enemy.ypos - target.ypos
+      );
+
+      if (enemy === target) {
+        enemy.takeDamage(player.spellPower * 2);
+      } else if (distanceFromTarget <= splashRadius) {
+        enemy.takeDamage(player.spellPower);
+      }
+    }
+
+    console.log(`${target.name} is hit by Fire Blast and nearby enemies take splash damage.`);
+    return true;
   }
 
   function beginEnemyTurn() {
@@ -1397,13 +1443,36 @@ function keyPressed(event) {
     return false;
   }
 
+  if (pressedKey === "r") {
+    if (Math.random() < 0.5) {
+      combatActive = false;
+      playerTurn = false;
+      enemyActionPending = false;
+      activeCombatRoomId = null;
+      enemyTurnQueue = [];
+      activeEnemyTurn = null;
+      enemyTurnPhase = "";
+      arrows = [];
+      enemyTurnHasLaunchedProjectiles = false;
+      console.log("You escaped the battle.");
+    } else {
+      console.log("Escape failed!");
+      beginEnemyTurn();
+    }
+
+    return false;
+  }
+
   let actionUsed = false;
+
   if (pressedKey === "h") {
     actionUsed = useCombatPotion(HealPotion);
   } else if (pressedKey === "m") {
     actionUsed = useCombatPotion(ManaPotion);
   } else if (pressedKey === "1") {
     actionUsed = castCombatSpell();
+  } else if (pressedKey === "2") {
+    actionUsed = castFireBlast();
   }
 
   if (actionUsed) {
