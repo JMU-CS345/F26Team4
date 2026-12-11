@@ -189,7 +189,7 @@ class DungeonView {
             this.drawBarrel(barrel, "lower");
         }
         for (const enemy of enemies) {
-            enemyView.draw(enemy);
+            enemyView.draw(enemy, enemy === selectedCombatTarget);
         }
         for (const arrow of arrows) {
             enemyView.drawArrow(arrow);

@@ -1,5 +1,5 @@
 class EnemyView {
-  draw(enemy) {
+  draw(enemy, isSelectedTarget = false) {
     if (!enemy.isAlive) return;
 
     push();
@@ -19,6 +19,20 @@ class EnemyView {
 
     if (enemy.attackAnimationUntil > millis()) {
       this.drawMeleeAttackEffect(enemy);
+    }
+
+    if (isSelectedTarget) {
+      push();
+      noFill();
+      stroke(255, 235, 90, 230);
+      strokeWeight(3);
+      const pulse = Math.sin(millis() / 120) * 2;
+      circle(
+        enemy.xpos,
+        enemy.ypos,
+        enemy.radius * 2 + 14 + pulse
+      );
+      pop();
     }
   
     this.drawHealthBar(enemy);

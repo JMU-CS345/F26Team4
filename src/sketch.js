@@ -33,6 +33,7 @@ let enemyTurnPhase = "";
 let playerMagicProjectile = null;
 let fireBlastAnimation = null;
 let mindSpellAnimation = null;
+let selectedCombatTarget = null;
 
 const COMBAT_START_RANGE = 300;
 const ENEMY_TURN_DELAY = 200;
@@ -50,6 +51,55 @@ const SPECIAL_ROOM_SPAWNERS = Object.freeze({
   fountain: (centerX, centerY, size) => new Fountain(centerX, centerY, size),
   altar: (centerX, centerY, size) => new Altar(centerX, centerY, size)
 });
+
+function getCombatTargets() {
+  if (!combatActive || activeCombatRoomId === null) return [];
+
+  return enemies.filter(
+    (enemy) => enemy.roomId === activeCombatRoomId && enemy.isAlive
+  );
+}
+
+function getSelectedCombatTarget() {
+  const targets = getCombatTargets();
+
+  if (targets.length === 0) {
+    selectedCombatTarget = null;
+    return null;
+  }
+
+  if (!targets.includes(selectedCombatTarget)) {
+    selectedCombatTarget = targets.reduce((closest, enemy) => {
+      const enemyDistance = Math.hypot(
+        player.xpos - enemy.xpos,
+        player.ypos - enemy.ypos
+      );
+      const closestDistance = Math.hypot(
+        player.xpos - closest.xpos,
+        player.ypos - closest.ypos
+      );
+
+      return enemyDistance < closestDistance ? enemy : closest;
+    });
+  }
+
+  return selectedCombatTarget;
+}
+
+function cycleCombatTarget(direction) {
+  const targets = getCombatTargets();
+  if (targets.length === 0) {
+    selectedCombatTarget = null;
+    return;
+  }
+
+  const currentIndex = targets.indexOf(selectedCombatTarget);
+  const nextIndex = currentIndex < 0
+    ? 0
+    : (currentIndex + direction + targets.length) % targets.length;
+
+  selectedCombatTarget = targets[nextIndex];
+}
 
 function getGameSize() {
   const viewportAspectRatio = windowWidth / windowHeight;
@@ -618,7 +668,9 @@ function setupDungeon(seed = Date.now(), options = {}) {
   playerMagicProjectile = null;
   fireBlastAnimation = null;
   mindSpellAnimation = null;
+  selectedCombatTarget = null;
   enemyTurnHasLaunchedProjectiles = false;
+  
 
   for (const enemy of enemies) {
     enemy.speed = 0.5;
@@ -1104,21 +1156,8 @@ function useCombatPotion(potionType) {
 }
 
 function castCombatSpell() {
-  const roomEnemies = enemies.filter(
-    (enemy) => enemy.roomId === activeCombatRoomId && enemy.isAlive
-  );
-  if (roomEnemies.length === 0) return false;
-
-  const target = roomEnemies
-    .map((enemy) => ({
-      enemy,
-      distance: Math.hypot(
-        player.xpos - enemy.xpos,
-        player.ypos - enemy.ypos
-      )
-    }))
-    .sort((a, b) => a.distance - b.distance)[0].enemy;
-
+  const target = getSelectedCombatTarget();
+  if (!target) return false;
   const manaCost = player.mageClass === MageClass.MINDMAGE ? 18 : 20;
   if (player.mana < manaCost) {
     console.log("Not enough mana to cast your spell.");
@@ -1171,23 +1210,12 @@ function castCombatSpell() {
     ) {
       return false;
     }
+    const roomEnemies = getCombatTargets();
+    const target = getSelectedCombatTarget();
+    if (!target) return false;
 
-    const roomEnemies = enemies.filter(
-      (enemy) => enemy.roomId === activeCombatRoomId && enemy.isAlive
-    );
-    if (roomEnemies.length === 0) return false;
-
-    const target = roomEnemies
-      .map((enemy) => ({
-        enemy,
-        dx: enemy.xpos - player.xpos,
-        dy: enemy.ypos - player.ypos,
-        distance: Math.hypot(
-          enemy.xpos - player.xpos,
-          enemy.ypos - player.ypos
-        )
-      }))
-      .sort((a, b) => a.distance - b.distance)[0];
+    const dx = target.xpos - player.xpos;
+    const dy = target.ypos - player.ypos;
 
     const manaCost = 35;
     if (player.mana < manaCost) {
@@ -1199,15 +1227,15 @@ function castCombatSpell() {
     playerTurn = false;
 
     playerController.facing =
-      Math.abs(target.dx) > Math.abs(target.dy)
-        ? target.dx < 0 ? "left" : "right"
-        : target.dy < 0 ? "up" : "down";
+      Math.abs(dx) > Math.abs(dy)
+        ? dx < 0 ? "left" : "right"
+        : dy < 0 ? "up" : "down";
 
     playerController.attack(level);
 
-    const distance = Math.hypot(target.dx, target.dy);
-    const directionX = target.dx / distance;
-    const directionY = target.dy / distance;
+    const distance = Math.hypot(dx, dy);
+    const directionX = dx / distance;
+    const directionY = dy / distance;
 
     fireBlastAnimation = {
       phase: "projectile",
@@ -1216,7 +1244,7 @@ function castCombatSpell() {
       vx: directionX,
       vy: directionY,
       speed: 9,
-      target: target.enemy,
+      target: target,
       roomEnemies,
       duration: 600,
       splashRadius: 110,
@@ -1541,38 +1569,33 @@ function keyPressed(event) {
     return false;
   }
 
-  const roomEnemies = enemies.filter(
-    (enemy) => enemy.roomId === activeCombatRoomId && enemy.isAlive
-  );
+  if (pressedKey === "arrowleft" || pressedKey === "arrowright") {
+    cycleCombatTarget(pressedKey === "arrowleft" ? -1 : 1);
+    return false;
+  }
 
   if (pressedKey === " ") {
-    if (playerMagicProjectile) return false;
+    if (playerMagicProjectile || mindSpellAnimation || fireBlastAnimation) {
+      return false;
+    }
 
-    const target = roomEnemies
-      .map((enemy) => ({
-        enemy,
-        dx: enemy.xpos - player.xpos,
-        dy: enemy.ypos - player.ypos,
-        distance: Math.hypot(
-          enemy.xpos - player.xpos,
-          enemy.ypos - player.ypos
-        )
-      }))
-      .sort((a, b) => a.distance - b.distance)[0];
-
+    const target = getSelectedCombatTarget();
     if (!target) return false;
 
-    // Face the target so the mage's casting animation aims toward it.
+    const dx = target.xpos - player.xpos;
+    const dy = target.ypos - player.ypos;
+    const distance = Math.hypot(dx, dy);
+    if (distance === 0) return false;
+
     playerController.facing =
-      Math.abs(target.dx) > Math.abs(target.dy)
-        ? target.dx < 0 ? "left" : "right"
-        : target.dy < 0 ? "up" : "down";
+      Math.abs(dx) > Math.abs(dy)
+        ? dx < 0 ? "left" : "right"
+        : dy < 0 ? "up" : "down";
 
     playerController.attack(level);
 
-    const distance = Math.hypot(target.dx, target.dy);
-    const directionX = target.dx / distance;
-    const directionY = target.dy / distance;
+    const directionX = dx / distance;
+    const directionY = dy / distance;
 
     playerMagicProjectile = {
       x: player.xpos + directionX * 24,
@@ -1581,7 +1604,7 @@ function keyPressed(event) {
       vy: directionY,
       speed: 9,
       damage: combatController.playerDamage,
-      target: target.enemy
+      target
     };
 
     return false;
