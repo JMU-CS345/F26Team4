@@ -7,6 +7,8 @@ let dungeonView;
 let dungeonGeometry;
 let seedInput;
 let enemies = [];
+let lastDetectedRoomId = null;
+let activeCombatRoomId = null;
 let enemyView;
 let dungeonTileset;
 let bossIcon;
@@ -17,12 +19,21 @@ let usedAltarTileset;
 let mageSpriteSheets = {};
 let gameContainer;
 let combatController;
+let lastPlayerRoomId = null;
+let preparedEnemyRoomIds = new Set();
 
 const GAME_ASPECT_RATIO = 16 / 9;
 
 let combatActive = false;
 let playerTurn = false;
 let enemyActionPending = false;
+let enemyTurnQueue = [];
+let activeEnemyTurn = null;
+let enemyTurnPhase = "";
+let playerMagicProjectile = null;
+let fireBlastAnimation = null;
+let mindSpellAnimation = null;
+let selectedCombatTarget = null;
 
 const COMBAT_START_RANGE = 300; // Unused while enemy aggro range is disabled.
 const ENEMY_TURN_DELAY = 200;
@@ -40,6 +51,55 @@ const SPECIAL_ROOM_SPAWNERS = Object.freeze({
   fountain: (centerX, centerY, size) => new Fountain(centerX, centerY, size),
   altar: (centerX, centerY, size) => new Altar(centerX, centerY, size)
 });
+
+function getCombatTargets() {
+  if (!combatActive || activeCombatRoomId === null) return [];
+
+  return enemies.filter(
+    (enemy) => enemy.roomId === activeCombatRoomId && enemy.isAlive
+  );
+}
+
+function getSelectedCombatTarget() {
+  const targets = getCombatTargets();
+
+  if (targets.length === 0) {
+    selectedCombatTarget = null;
+    return null;
+  }
+
+  if (!targets.includes(selectedCombatTarget)) {
+    selectedCombatTarget = targets.reduce((closest, enemy) => {
+      const enemyDistance = Math.hypot(
+        player.xpos - enemy.xpos,
+        player.ypos - enemy.ypos
+      );
+      const closestDistance = Math.hypot(
+        player.xpos - closest.xpos,
+        player.ypos - closest.ypos
+      );
+
+      return enemyDistance < closestDistance ? enemy : closest;
+    });
+  }
+
+  return selectedCombatTarget;
+}
+
+function cycleCombatTarget(direction) {
+  const targets = getCombatTargets();
+  if (targets.length === 0) {
+    selectedCombatTarget = null;
+    return;
+  }
+
+  const currentIndex = targets.indexOf(selectedCombatTarget);
+  const nextIndex = currentIndex < 0
+    ? 0
+    : (currentIndex + direction + targets.length) % targets.length;
+
+  selectedCombatTarget = targets[nextIndex];
+}
 
 function getGameSize() {
   const viewportAspectRatio = windowWidth / windowHeight;
@@ -78,6 +138,7 @@ function loadMageSpriteSet(folder) {
     idle: loadImage(`${basePath}/idle_with_staff.png`),
     walk: loadImage(`${basePath}/walk_with_staff.png`),
     attack: loadImage(`${basePath}/cast_spell_with_staff.png`),
+    hurt: loadImage(`${basePath}/hurt_with_staff.png`),
     shadow: loadImage(`${basePath}/shadow_static.png`)
   };
 }
@@ -87,7 +148,13 @@ function createPlayerView(mageClass) {
   if (!sheets) {
     throw new RangeError(`No sprite sheets are configured for mage type: ${mageClass}`);
   }
-  return new PlayerView(sheets.idle, sheets.walk, sheets.attack, sheets.shadow);
+  return new PlayerView(
+    sheets.idle,
+    sheets.walk,
+    sheets.attack,
+    sheets.shadow,
+    sheets.hurt
+  );
 }
 
 function createSpecialRoomObjects(dungeonLayout, positions) {
@@ -494,6 +561,8 @@ function setupDungeon(seed = Date.now(), options = {}) {
     startPosition.x + startRoom.width / 2,
     startPosition.y + startRoom.height / 2
   );
+  lastPlayerRoomId = startRoom.id;
+
   statChangeSnapshot = null;
   statChangePopups = [];
   player.speed = 3.2;
@@ -503,40 +572,107 @@ function setupDungeon(seed = Date.now(), options = {}) {
   enemyView = new EnemyView();
   dungeonView = new DungeonView();
 
-  player.keys = 1;
-
-  // Create enemies at the spawn points defined in each dungeon room.
-  const enemyTypes = [
-    EnemiesClass.GOBLIN,
-    EnemiesClass.SKELETON,
+  // Roll an enemy type for every spawn point in every enemy room.
+  const batOffsets = [
+    { x: 0, y: 0 },
+    { x: 20, y: 0 },
+    { x: -20, y: 0 },
+    { x: 0, y: 20 },
+    { x: 0, y: -20 },
+    { x: 20, y: 20 },
+    { x: -20, y: -20 }
   ];
-  let enemyIndex = 0;
 
-  enemies = dungeonLayout.rooms.flatMap((room) => {
-    const roomPosition = positions[room.id];
+  enemies = [];
 
-    return room.enemySpawnPoints.map((point) => {
-      const enemyType = enemyTypes[enemyIndex % enemyTypes.length];
-      enemyIndex += 1;
+  for (const room of dungeonLayout.rooms) {
+    if (room.type !== "enemy") continue;
 
-      const enemy = new Enemy(
-        enemyType,
-        roomPosition.x + point.x,
-        roomPosition.y + point.y
-      );
-      enemy.spawnX = enemy.xpos;
-      enemy.spawnY = enemy.ypos;
-      enemy.speed = 0.5;
-      return enemy;
-    });
-  });
+    const roomPosition = dungeonGeometry.positions[room.id];
+
+    for (const point of room.enemySpawnPoints) {
+      const roll = Math.floor(Math.random() * 3);
+      const spawnX = roomPosition.x + point.x;
+      const spawnY = roomPosition.y + point.y;
+
+      if (roll === 0 || roll === 1) {
+        const enemyType = roll === 0
+          ? EnemiesClass.GOBLIN
+          : EnemiesClass.SKELETON;
+        const enemy = new Enemy(enemyType, spawnX, spawnY);
+
+        enemy.roomId = room.id;
+        enemy.spawnX = enemy.xpos;
+        enemy.spawnY = enemy.ypos;
+        enemy.speed = 0.5;
+        enemies.push(enemy);
+        continue;
+      }
+
+      const batCount = Math.floor(Math.random() * 4) + 1;
+      let batsSpawned = 0;
+      let attempts = 0;
+      const maxAttempts = batCount * 30;
+
+      while (batsSpawned < batCount && attempts < maxAttempts) {
+        attempts += 1;
+
+        // Spread bats around the spawn point at varied angles and distances.
+        const angle = Math.random() * Math.PI * 2;
+        const distance = 18 + Math.random() * 58;
+        const x = spawnX + Math.cos(angle) * distance;
+        const verticalJitter = Math.random() * 24 - 12;
+        const y = spawnY + Math.sin(angle) * distance + verticalJitter;
+
+        const insideRoom =
+          x - 8 >= roomPosition.x &&
+          x + 8 <= roomPosition.x + room.width &&
+          y - 8 >= roomPosition.y &&
+          y + 8 <= roomPosition.y + room.height;
+
+        const clearOfOtherEnemies = enemies.every((other) =>
+          !other.isAlive ||
+          Math.hypot(x - other.xpos, y - other.ypos) >= 18
+        );
+
+        if (
+          !insideRoom ||
+          !clearOfOtherEnemies ||
+          !level.canOccupyCircle(x, y, 8)
+        ) {
+          continue;
+        }
+
+        const bat = new Enemy(EnemiesClass.BAT, x, y);
+        bat.radius = 8;
+        bat.roomId = room.id;
+        bat.spawnX = x;
+        bat.spawnY = y;
+        bat.speed = 0.5;
+        enemies.push(bat);
+        batsSpawned += 1;
+      }
+    }
+  }
+
+  
+  
+
+  preparedEnemyRoomIds = new Set();
 
   combatActive = false;
   playerTurn = false;
   enemyActionPending = false;
+  lastDetectedRoomId = null;
+  activeCombatRoomId = null;
   
   arrows = [];
+  playerMagicProjectile = null;
+  fireBlastAnimation = null;
+  mindSpellAnimation = null;
+  selectedCombatTarget = null;
   enemyTurnHasLaunchedProjectiles = false;
+  
 
   for (const enemy of enemies) {
     enemy.speed = 0.5;
@@ -547,11 +683,190 @@ function setupDungeon(seed = Date.now(), options = {}) {
 
 }
 
+function reportEnemyRoomEntry() {
+  const room = dungeonLayout.rooms.find((candidate) => {
+    const position = dungeonGeometry.positions[candidate.id];
+
+    return player.xpos >= position.x &&
+      player.xpos < position.x + candidate.width &&
+      player.ypos >= position.y &&
+      player.ypos < position.y + candidate.height;
+  });
+
+  const roomId = room?.id ?? null;
+  if (roomId === lastDetectedRoomId) return;
+
+  lastDetectedRoomId = roomId;
+
+  if (room?.type !== "enemy") return;
+
+  const roomEnemies = enemies.filter(
+    (enemy) => enemy.roomId === room.id && enemy.isAlive
+  );
+  if (roomEnemies.length === 0) return;
+
+  activeCombatRoomId = room.id;
+  combatActive = true;
+  playerTurn = true;
+  enemyActionPending = false;
+
+  console.log(
+    `[Combat started] Room ${room.id}:`,
+    roomEnemies.map((enemy) => enemy.name)
+  );
+}
+
+function handleEnemyRoomEntry(previousX, previousY) {
+  const room = dungeonLayout.rooms.find((candidate) => {
+    const position = dungeonGeometry.positions[candidate.id];
+
+    return player.xpos >= position.x &&
+      player.xpos < position.x + candidate.width &&
+      player.ypos >= position.y &&
+      player.ypos < position.y + candidate.height;
+  });
+
+  // Keep the last room while the player travels through a tunnel.
+  if (!room || room.id === lastPlayerRoomId) return;
+
+  lastPlayerRoomId = room.id;
+  player.combatCameraOffsetY = 0;
+  if (room.type !== "enemy") return;
+
+  const dx = player.xpos - previousX;
+  const dy = player.ypos - previousY;
+
+  // If the player entered vertically, move them farther into the room.
+  if (Math.abs(dy) > Math.abs(dx)) {
+    const inwardY = player.ypos + Math.sign(dy) * 45;
+    if (level.canOccupyCircle(player.xpos, inwardY, player.radius, player)) {
+      player.ypos = inwardY;
+    }
+    if (dy > 0) {
+      player.combatCameraOffsetY = -24;
+    }
+  }
+}
+
+function prepareEnemiesAtUpcomingRoomEntrance() {
+  const currentRoomId = lastPlayerRoomId;
+  if (!currentRoomId) return;
+
+  for (let index = 0; index < dungeonGeometry.tunnels.length; index += 1) {
+    const tunnel = dungeonGeometry.tunnels[index];
+    const playerInTunnel =
+      player.xpos >= tunnel.x &&
+      player.xpos <= tunnel.x + tunnel.width &&
+      player.ypos >= tunnel.y &&
+      player.ypos <= tunnel.y + tunnel.height;
+
+    if (!playerInTunnel) continue;
+
+    const connection = dungeonLayout.connections[index];
+    if (!connection) continue;
+
+    const movingFromSource = connection.fromRoomId === currentRoomId;
+    const targetRoomId = movingFromSource
+      ? connection.toRoomId
+      : connection.fromRoomId;
+    const entranceSide = movingFromSource
+      ? connection.toSide
+      : connection.fromSide;
+
+    if (preparedEnemyRoomIds.has(targetRoomId)) return;
+
+    const room = dungeonLayout.rooms.find(
+      (candidate) => candidate.id === targetRoomId
+    );
+    if (!room || room.type !== "enemy") return;
+
+    const roomPosition = dungeonGeometry.positions[room.id];
+    const roomEnemies = enemies.filter(
+      (enemy) => enemy.roomId === room.id && enemy.isAlive
+    );
+    const placedEnemies = [];
+    const laneOffsets = [0, -60, 60, -120, 120];
+
+    for (const [enemyIndex, enemy] of roomEnemies.entries()) {
+      const isSkeleton = enemy.enemyClass === EnemiesClass.SKELETON;
+      const preferredDepth = isSkeleton ? 150 : 90;
+      let placed = false;
+
+      for (let depthStep = 0; depthStep < 4 && !placed; depthStep += 1) {
+        const depth = preferredDepth + depthStep * 35;
+
+        for (let laneIndex = 0; laneIndex < laneOffsets.length; laneIndex += 1) {
+          const lane = laneOffsets[(laneIndex + enemyIndex) % laneOffsets.length];
+          let x;
+          let y;
+
+          if (entranceSide === "north") {
+            x = roomPosition.x + room.width / 2 + lane;
+            y = roomPosition.y + depth;
+          } else if (entranceSide === "south") {
+            x = roomPosition.x + room.width / 2 + lane;
+            y = roomPosition.y + room.height - depth;
+          } else if (entranceSide === "west") {
+            x = roomPosition.x + depth;
+            y = roomPosition.y + room.height / 2 + lane;
+          } else {
+            x = roomPosition.x + room.width - depth;
+            y = roomPosition.y + room.height / 2 + lane;
+          }
+
+          const insideRoom =
+            x - enemy.radius >= roomPosition.x &&
+            x + enemy.radius <= roomPosition.x + room.width &&
+            y - enemy.radius >= roomPosition.y &&
+            y + enemy.radius <= roomPosition.y + room.height;
+          const clearOfPlayer =
+            Math.hypot(x - player.xpos, y - player.ypos) >
+            player.radius + enemy.radius + 20;
+          const clearOfEnemies = placedEnemies.every((other) =>
+              Math.hypot(x - other.xpos, y - other.ypos) >
+              enemy.radius + other.radius + 12
+            );
+
+          if (
+            insideRoom &&
+            clearOfPlayer &&
+            clearOfEnemies &&
+            level.canOccupyCircle(x, y, enemy.radius, enemy)
+          ) {
+            enemy.xpos = x;
+            enemy.ypos = y;
+            enemy.spawnX = x;
+            enemy.spawnY = y;
+            placedEnemies.push(enemy);
+            placed = true;
+            break;
+          }
+        }
+      }
+    }
+
+    preparedEnemyRoomIds.add(targetRoomId);
+    return;
+  }
+}
+
 
 function drawDungeon() {
-  playerController.update(level, enemies);
+  const previousPlayerX = player.xpos;
+  const previousPlayerY = player.ypos;
+
+  playerController.update(level, enemies, combatActive);
+  prepareEnemiesAtUpcomingRoomEntrance();
+  handleEnemyRoomEntry(previousPlayerX, previousPlayerY);
+
+  reportEnemyRoomEntry();
   updateEnemies();
   updateArrows();
+  updateEnemyTurnAnimation();
+  updatePlayerMagicProjectile();
+  updateFireBlastAnimation();
+  updateMindSpellAnimation();
+  updateEnemyTurnAnimation();
   updateStatChangePopups();
   background(37, 19, 26);
   dungeonView.draw(
@@ -567,6 +882,7 @@ function drawDungeon() {
     playerController.specialRoomChoice,
     statChangePopups
   );
+  drawCombatStatus();
 
   push();
   noStroke();
@@ -600,6 +916,76 @@ function drawDungeon() {
   fill(255);
   text(`${currentHealth}/${Math.round(player.maxHealth)}`, healthBarX + 8, healthBarY + barHeight / 2);
   text(`${currentMana}/${Math.round(player.maxMana)}`, manaBarX + 8, manaBarY + barHeight / 2);
+  pop();
+}
+
+function drawCombatStatus() {
+  if (!combatActive || activeCombatRoomId === null) return;
+
+  const roomEnemies = enemies.filter(
+    (enemy) => enemy.roomId === activeCombatRoomId && enemy.isAlive
+  );
+
+  const lineHeight = 18;
+  const enemyLineCount = roomEnemies.reduce((total, enemy) => {
+    const hasStatus = enemy.burnTurns > 0 ||
+      enemy.skipMoves > 0 ||
+      enemy.skipNextTurn;
+    return total + 1 + (hasStatus ? 1 : 0);
+  }, 0);
+
+  const panelWidth = Math.min(290, width - 16);
+  const x = width - panelWidth - 8;
+  const panelHeight =
+    116 +
+    enemyLineCount * lineHeight +
+    (player.frostWard ? lineHeight : 0);
+  const y = Math.max(8, height - panelHeight - 12);
+
+  push();
+  noStroke();
+  fill(17, 23, 34, 225);
+  rect(x, y, panelWidth, panelHeight, 6);
+
+  fill(255);
+  textAlign(LEFT, TOP);
+  textSize(13);
+  text(playerTurn ? "Your turn" : "Enemy turn", x + 10, y + 8);
+
+  textSize(10);
+  text("Left/Right: choose target", x + 10, y + 29);
+  text("Space: attack   1: spell", x + 10, y + 47);
+  text("2: blast   H: heal   M: mana", x + 10, y + 65);
+  text("R: try to escape", x + 10, y + 83);
+
+  let rowY = y + 105;
+
+  for (const enemy of roomEnemies) {
+    text(
+      `${enemy.name}: ${Math.ceil(enemy.health)}/${enemy.maxHealth}`,
+      x + 10,
+      rowY
+    );
+    rowY += lineHeight;
+
+    const effects = [];
+    if (enemy.burnTurns > 0) effects.push(`Burn ${enemy.burnTurns}`);
+    if (enemy.skipMoves > 0) {
+      effects.push(`Mind lock ${enemy.skipMoves}`);
+    } else if (enemy.skipNextTurn) {
+      effects.push("Mind locked");
+    }
+
+    if (effects.length > 0) {
+      text(effects.join("  "), x + 10, rowY);
+      rowY += lineHeight;
+    }
+  }
+
+  if (player.frostWard) {
+    text("Frost Ward ready", x + 10, rowY);
+  }
+
   pop();
 }
 
@@ -683,91 +1069,37 @@ function updateStatChangePopups() {
 
 
 function updateEnemies() {
-  if (player.health <= 0) return;
+  if (!combatActive || activeCombatRoomId === null) return;
 
-  const enemiesReadyToAttack = [];
+  const roomEnemies = enemies.filter(
+    (enemy) => enemy.roomId === activeCombatRoomId
+  );
 
-  for (const enemy of enemies) {
-    if (!enemy.isAlive) continue;
-
-    // Enemy movement and aggro-range detection are disabled.
-    // let dx = player.xpos - enemy.xpos;
-    // let dy = player.ypos - enemy.ypos;
-    const distance = Math.hypot(
-      player.xpos - enemy.xpos,
-      player.ypos - enemy.ypos
-    );
-    // const canSeePlayer = distance <= COMBAT_START_RANGE &&
-    //   level.hasLineOfSight(enemy.xpos, enemy.ypos, player.xpos, player.ypos);
-    // const otherEntities = [
-    //   player,
-    //   ...enemies.filter((other) => other !== enemy)
-    // ];
-
-    // if (!canSeePlayer) {
-    //   dx = enemy.spawnX - enemy.xpos;
-    //   dy = enemy.spawnY - enemy.ypos;
-    //   distance = Math.hypot(dx, dy);
-
-    //   if (distance > 0.5) {
-    //     enemy.move(dx, dy, level, otherEntities);
-    //   }
-    //   continue;
-    // }
-
-    const attackRange = enemy.attackType === "ranged"
-      ? enemy.attackRange
-      : player.radius + enemy.radius + 8;
-
-    // Pursue only while the player remains visible and within detection range.
-    // if (distance > attackRange) {
-    //   enemy.move(dx, dy, level, otherEntities);
-
-    //   dx = player.xpos - enemy.xpos;
-    //   dy = player.ypos - enemy.ypos;
-    //   distance = Math.hypot(dx, dy);
-    // }
-
-    if (distance <= attackRange) {
-      enemiesReadyToAttack.push(enemy);
-    }
-  }
-
-  // Nearby enemies can begin combat by attacking first.
-  if (!combatActive && !enemyActionPending && enemiesReadyToAttack.length > 0) {
-    combatActive = true;
-    playerTurn = false;
-    enemyActionPending = true;
-
-    combatController.enemyAttack(player, enemiesReadyToAttack, arrows);
-
-    if (arrows.length > 0) {
-      enemyTurnHasLaunchedProjectiles = true;
-    } else {
-      finishEnemyTurn();
-    }
-
-    return;
-  }
-
-  // End combat after the last enemy is defeated.
-  if (combatActive && enemies.every((enemy) => !enemy.isAlive)) {
+  if (roomEnemies.every((enemy) => !enemy.isAlive)) {
     combatActive = false;
     playerTurn = false;
     enemyActionPending = false;
+    activeCombatRoomId = null;
   }
 }
 
-
-/*for (const wall of level.walls) {
-  wallView.draw(wall);
-}*/
 function updateArrows() {
   const remainingArrows = [];
 
   for (const arrow of arrows) {
     const nextX = arrow.x + arrow.vx;
     const nextY = arrow.y + arrow.vy;
+
+    const hitBarrel = level.walls.find((object) =>
+      object instanceof Barrel &&
+      !object.broken &&
+      object.collidesWithCircle(nextX, nextY, arrow.radius)
+    );
+
+    if (hitBarrel) {
+      hitBarrel.breakBarrel();
+      continue;
+    }
 
     // Arrows stop when they hit a wall or leave the level.
     if (!level.canOccupyCircle(nextX, nextY, arrow.radius)) {
@@ -800,26 +1132,537 @@ function updateArrows() {
 function finishEnemyTurn() {
   enemyActionPending = false;
   enemyTurnHasLaunchedProjectiles = false;
+  enemyTurnQueue = [];
+  activeEnemyTurn = null;
+  enemyTurnPhase = "";
 
   if (player.health <= 0) {
     playerTurn = false;
-  } else if (enemies.every((enemy) => !enemy.isAlive)) {
+    return;
+  }
+
+  const roomEnemies = enemies.filter(
+    (enemy) => enemy.roomId === activeCombatRoomId
+  );
+
+  if (roomEnemies.every((enemy) => !enemy.isAlive)) {
     combatActive = false;
     playerTurn = false;
+    activeCombatRoomId = null;
   } else {
     playerTurn = true;
   }
 }
 
+function useCombatPotion(potionType) {
+  const potion = inventory.get(potionType);
+  if (!potion || potion.count <= 0) return false;
+
+  if (potionType === HealPotion) {
+    if (player.health >= player.maxHealth) return false;
+    player.heal(potion.increase);
+  } else if (potionType === ManaPotion) {
+    if (player.mana >= player.maxMana) return false;
+    player.mana = Math.min(player.maxMana, player.mana + potion.increase);
+  } else {
+    return false;
+  }
+
+  potion.count -= 1;
+  return true;
+}
+
+function castCombatSpell() {
+  const target = getSelectedCombatTarget();
+  if (!target) return false;
+  const manaCost = player.mageClass === MageClass.MINDMAGE ? 18 : 20;
+  if (player.mana < manaCost) {
+    console.log("Not enough mana to cast your spell.");
+    return false;
+  }
+
+  player.mana -= manaCost;
+
+  if (player.mageClass === MageClass.FIREMAGE) {
+    target.takeDamage(player.spellPower);
+    target.burnTurns = 2;
+    console.log(`${target.name} is burning.`);
+  } else if (player.mageClass === MageClass.MINDMAGE) {
+    const dx = target.xpos - player.xpos;
+    const dy = target.ypos - player.ypos;
+    const distance = Math.hypot(dx, dy) || 1;
+
+    playerController.facing =
+      Math.abs(dx) > Math.abs(dy)
+        ? dx < 0 ? "left" : "right"
+        : dy < 0 ? "up" : "down";
+
+    playerController.attack(level);
+    playerTurn = false;
+
+    mindSpellAnimation = {
+      phase: "projectile",
+      x: player.xpos + (dx / distance) * 24,
+      y: player.ypos + (dy / distance) * 24,
+      vx: dx / distance,
+      vy: dy / distance,
+      speed: 9,
+      target,
+      damage: Math.ceil(player.spellPower / 2),
+      duration: 520
+    };
+  } else if (player.mageClass === MageClass.ICEMAGE) {
+    player.frostWard = true;
+    console.log("Frost Ward will block the next hit.");
+  }
+
+  return true;
+  }
+
+  function castFireBlast() {
+    if (
+      player.mageClass !== MageClass.FIREMAGE ||
+      fireBlastAnimation ||
+      playerMagicProjectile
+    ) {
+      return false;
+    }
+    const roomEnemies = getCombatTargets();
+    const target = getSelectedCombatTarget();
+    if (!target) return false;
+
+    const dx = target.xpos - player.xpos;
+    const dy = target.ypos - player.ypos;
+
+    const manaCost = 35;
+    if (player.mana < manaCost) {
+      console.log("Not enough mana for Fire Blast.");
+      return false;
+    }
+
+    player.mana -= manaCost;
+    playerTurn = false;
+
+    playerController.facing =
+      Math.abs(dx) > Math.abs(dy)
+        ? dx < 0 ? "left" : "right"
+        : dy < 0 ? "up" : "down";
+
+    playerController.attack(level);
+
+    const distance = Math.hypot(dx, dy);
+    const directionX = dx / distance;
+    const directionY = dy / distance;
+
+    fireBlastAnimation = {
+      phase: "projectile",
+      x: player.xpos + directionX * 24,
+      y: player.ypos + directionY * 24,
+      vx: directionX,
+      vy: directionY,
+      speed: 9,
+      target: target,
+      roomEnemies,
+      duration: 600,
+      splashRadius: 110,
+      damage: player.spellPower
+    };
+
+    return true;
+  }
+
+  function updateFireBlastAnimation() {
+    if (!fireBlastAnimation) return;
+
+    const animation = fireBlastAnimation;
+
+    if (animation.phase === "projectile") {
+      const dx = animation.target.xpos - animation.x;
+      const dy = animation.target.ypos - animation.y;
+      const distance = Math.hypot(dx, dy);
+
+      if (
+        !animation.target.isAlive ||
+        distance <= animation.speed + animation.target.radius
+      ) {
+        animation.x = animation.target.xpos;
+        animation.y = animation.target.ypos;
+        animation.phase = "ring";
+        animation.startedAt = millis();
+        return;
+      }
+
+      animation.vx = dx / distance;
+      animation.vy = dy / distance;
+      animation.x += animation.vx * animation.speed;
+      animation.y += animation.vy * animation.speed;
+      return;
+    }
+
+    const progress = (millis() - animation.startedAt) / animation.duration;
+    if (progress < 1) return;
+
+    if (animation.target.isAlive) {
+      animation.target.takeDamage(animation.damage * 2);
+    }
+
+    for (const enemy of animation.roomEnemies) {
+      if (!enemy.isAlive || enemy === animation.target) continue;
+
+      const distance = Math.hypot(
+        enemy.xpos - animation.x,
+        enemy.ypos - animation.y
+      );
+
+      if (distance <= animation.splashRadius) {
+        enemy.takeDamage(animation.damage);
+      }
+    }
+
+    fireBlastAnimation = null;
+    beginEnemyTurn();
+  }
+
+  function beginEnemyTurn() {
+    const roomEnemies = enemies.filter(
+      (enemy) => enemy.roomId === activeCombatRoomId && enemy.isAlive
+    );
+
+    if (roomEnemies.length === 0) {
+      finishEnemyTurn();
+      return;
+    }
+
+    for (const enemy of roomEnemies) {
+      if (!(enemy.burnTurns > 0)) continue;
+
+      const burnDamage = Math.ceil(player.spellPower / 3);
+      enemy.takeDamage(burnDamage);
+      enemy.burnTurns -= 1;
+
+      console.log(
+        enemy.burnTurns > 0
+          ? `${enemy.name} is still burning and takes ${burnDamage} damage.`
+          : `${enemy.name} takes ${burnDamage} burn damage. The flames go out.`
+      );
+    }
+
+    if (roomEnemies.every((enemy) => !enemy.isAlive)) {
+      finishEnemyTurn();
+      return;
+    }
+
+    playerTurn = false;
+    enemyActionPending = true;
+    enemyTurnQueue = roomEnemies.filter((enemy) => enemy.isAlive);
+    activeEnemyTurn = null;
+    enemyTurnPhase = "";
+  }
+
+
+  function updateEnemyTurnAnimation() {
+  if (!enemyActionPending) return;
+
+  const now = millis();
+
+  if (enemyTurnPhase === "attack") {
+    if (now < activeEnemyTurn.attackAnimationUntil) return;
+
+    activeEnemyTurn = null;
+    enemyTurnPhase = "";
+  }
+
+  // Let each ranged projectile finish before the next enemy acts.
+  if (arrows.length > 0) return;
+
+  while (!activeEnemyTurn && enemyTurnQueue.length > 0) {
+    const enemy = enemyTurnQueue.shift();
+    if (!enemy.isAlive) continue;
+
+    if (enemy.skipMoves > 0) {
+      enemy.skipMoves -= 1;
+      continue;
+    }
+
+    if (enemy.skipNextTurn) {
+      enemy.skipNextTurn = false;
+      continue;
+    }
+
+    if (enemy.attackType === "ranged") {
+      combatController.enemyAttack(player, [enemy], arrows, level);
+      return;
+    }
+
+    activeEnemyTurn = enemy;
+    enemy.turnMoveFrames = 0;
+    enemyTurnPhase = "move";
+  }
+
+  if (!activeEnemyTurn) {
+    finishEnemyTurn();
+    return;
+  }
+
+  const enemy = activeEnemyTurn;
+  const dx = player.xpos - enemy.xpos;
+  const dy = player.ypos - enemy.ypos;
+  const distance = Math.hypot(dx, dy);
+    const meleeRange = player.radius + enemy.radius + 8;
+  const crowdedAttackRange = meleeRange + 24;
+
+  // If the enemy is physically close, attack normally.
+  if (distance <= meleeRange) {
+    enemy.attackDirection = Math.atan2(dy, dx);
+    enemy.attack(player);
+    enemy.attackAnimationUntil = now + 260;
+    enemyTurnPhase = "attack";
+    return;
+  }
+
+  // Stop trying after a short time if a wall or another enemy blocks the path.
+  if (enemy.turnMoveFrames >= 90) {
+    activeEnemyTurn = null;
+    enemyTurnPhase = "";
+    return;
+  }
+
+  const previousX = enemy.xpos;
+  const previousY = enemy.ypos;
+  const originalSpeed = enemy.speed;
+
+  enemy.speed = 2.2;
+  enemy.move(dx, dy, level, [
+    player,
+    ...enemies.filter((other) => other !== enemy && other.isAlive)
+  ]);
+  enemy.speed = originalSpeed;
+  enemy.turnMoveFrames += 1;
+
+  const movedDistance = Math.hypot(
+    enemy.xpos - previousX,
+    enemy.ypos - previousY
+  );
+
+  const remainingDistance = Math.hypot(
+    player.xpos - enemy.xpos,
+    player.ypos - enemy.ypos
+  );
+
+  // If another enemy prevents movement, allow an attack from nearby.
+  // Line-of-sight prevents this fallback from hitting through walls.
+  if (
+    movedDistance < 0.1 &&
+    remainingDistance <= crowdedAttackRange &&
+    level.hasLineOfSight(
+      enemy.xpos,
+      enemy.ypos,
+      player.xpos,
+      player.ypos
+    )
+  ) {
+    enemy.attackDirection = Math.atan2(
+      player.ypos - enemy.ypos,
+      player.xpos - enemy.xpos
+    );
+    enemy.attack(player);
+    enemy.attackAnimationUntil = now + 260;
+    enemyTurnPhase = "attack";
+  }
+  }
+
+function updatePlayerMagicProjectile() {
+  const projectile = playerMagicProjectile;
+  if (!projectile) return;
+
+  if (!projectile.target.isAlive) {
+    playerMagicProjectile = null;
+    beginEnemyTurn();
+    return;
+  }
+
+  const dx = projectile.target.xpos - projectile.x;
+  const dy = projectile.target.ypos - projectile.y;
+  const distance = Math.hypot(dx, dy);
+
+  if (distance === 0) {
+    projectile.target.takeDamage(projectile.damage);
+    playerMagicProjectile = null;
+    beginEnemyTurn();
+    return;
+  }
+
+  const nextX = projectile.x + (dx / distance) * projectile.speed;
+  const nextY = projectile.y + (dy / distance) * projectile.speed;
+
+  const hitBarrel = level.walls.find((object) =>
+    object instanceof Barrel &&
+    !object.broken &&
+    object.collidesWithCircle(nextX, nextY, 4)
+  );
+
+  if (hitBarrel) {
+    hitBarrel.breakBarrel();
+    playerMagicProjectile = null;
+    beginEnemyTurn();
+    return;
+  }
+
+  if (
+    Math.hypot(projectile.target.xpos - nextX, projectile.target.ypos - nextY) <=
+    projectile.speed + projectile.target.radius
+  ) {
+    projectile.target.takeDamage(projectile.damage);
+    playerMagicProjectile = null;
+    beginEnemyTurn();
+    return;
+  }
+
+  projectile.x = nextX;
+  projectile.y = nextY;
+  projectile.vx = dx / distance;
+  projectile.vy = dy / distance;
+}
+
+
+function updateMindSpellAnimation() {
+  const animation = mindSpellAnimation;
+  if (!animation) return;
+
+  if (animation.phase === "projectile") {
+    if (!animation.target.isAlive) {
+      mindSpellAnimation = null;
+      beginEnemyTurn();
+      return;
+    }
+
+    const dx = animation.target.xpos - animation.x;
+    const dy = animation.target.ypos - animation.y;
+    const distance = Math.hypot(dx, dy);
+
+    if (distance <= animation.speed + animation.target.radius) {
+      animation.x = animation.target.xpos;
+      animation.y = animation.target.ypos;
+      animation.phase = "impact";
+      animation.startedAt = millis();
+      return;
+    }
+
+    animation.vx = dx / distance;
+    animation.vy = dy / distance;
+    animation.x += animation.vx * animation.speed;
+    animation.y += animation.vy * animation.speed;
+    return;
+  }
+
+  if (millis() - animation.startedAt < animation.duration) return;
+
+  if (animation.target.isAlive) {
+    animation.target.takeDamage(animation.damage);
+    animation.target.skipMoves = 2;
+    console.log(`${animation.target.name} forgot its next 2 moves!`);
+  }
+
+  mindSpellAnimation = null;
+  beginEnemyTurn();
+}
+
+
 function keyPressed(event) {
   if (gameState !== "game") return true;
 
-  const pressedKey = event ? event.key : key;
-  if (pressedKey !== " " && keyCode !== 32) return true;
-
-  // Ignore keyboard repeat so holding Space doesn't chain attacks.
+  const pressedKey = (event ? event.key : key).toLowerCase();
   if (event && event.repeat) return false;
 
-  playerController.attack(level);
+  if (!combatActive) {
+    if (pressedKey === " ") {
+      playerController.attack(level);
+      return false;
+    }
+    return true;
+  }
+
+  if (!playerTurn || enemyActionPending || activeCombatRoomId === null) {
+    return false;
+  }
+
+  if (pressedKey === "arrowleft" || pressedKey === "arrowright") {
+    cycleCombatTarget(pressedKey === "arrowleft" ? -1 : 1);
+    return false;
+  }
+
+  if (pressedKey === " ") {
+    if (playerMagicProjectile || mindSpellAnimation || fireBlastAnimation) {
+      return false;
+    }
+
+    const target = getSelectedCombatTarget();
+    if (!target) return false;
+
+    const dx = target.xpos - player.xpos;
+    const dy = target.ypos - player.ypos;
+    const distance = Math.hypot(dx, dy);
+    if (distance === 0) return false;
+
+    playerController.facing =
+      Math.abs(dx) > Math.abs(dy)
+        ? dx < 0 ? "left" : "right"
+        : dy < 0 ? "up" : "down";
+
+    playerController.attack(level);
+
+    const directionX = dx / distance;
+    const directionY = dy / distance;
+
+    playerMagicProjectile = {
+      x: player.xpos + directionX * 24,
+      y: player.ypos + directionY * 24,
+      vx: directionX,
+      vy: directionY,
+      speed: 9,
+      damage: combatController.playerDamage,
+      target
+    };
+
+    return false;
+  }
+
+  if (pressedKey === "r") {
+    if (Math.random() < 0.5) {
+      combatActive = false;
+      playerTurn = false;
+      enemyActionPending = false;
+      activeCombatRoomId = null;
+      enemyTurnQueue = [];
+      activeEnemyTurn = null;
+      enemyTurnPhase = "";
+      arrows = [];
+      enemyTurnHasLaunchedProjectiles = false;
+      console.log("You escaped the battle.");
+    } else {
+      console.log("Escape failed!");
+      beginEnemyTurn();
+    }
+
+    return false;
+  }
+
+  let actionUsed = false;
+
+  if (pressedKey === "h") {
+    actionUsed = useCombatPotion(HealPotion);
+  } else if (pressedKey === "m") {
+    actionUsed = useCombatPotion(ManaPotion);
+  } else if (pressedKey === "1") {
+    actionUsed = castCombatSpell();
+  } else if (pressedKey === "2") {
+    castFireBlast();
+    return false;
+  }
+
+  if (actionUsed && !mindSpellAnimation) {
+    beginEnemyTurn();
+  }
+
   return false;
 }

@@ -165,7 +165,8 @@ class DungeonView {
         const verticalFollowScale = 2.5;
         const targetX = roomCenterX + (player.xpos - roomCenterX) * 0.1;
         const targetY = roomCenterY +
-            (player.ypos - roomCenterY) * 0.1 * verticalFollowScale;
+            (player.ypos - roomCenterY) * 0.1 * verticalFollowScale +
+            (player.combatCameraOffsetY || 0);
         if (this.cameraX === null || this.cameraY === null) {
             this.cameraX = targetX;
             this.cameraY = targetY;
@@ -188,10 +189,30 @@ class DungeonView {
             this.drawBarrel(barrel, "lower");
         }
         for (const enemy of enemies) {
-            enemyView.draw(enemy);
+            enemyView.draw(enemy, enemy === selectedCombatTarget);
         }
         for (const arrow of arrows) {
             enemyView.drawArrow(arrow);
+        }
+        if (playerMagicProjectile) {
+            enemyView.drawPlayerMagicProjectile(
+                playerMagicProjectile,
+                player.mageClass
+            );
+        }
+        if (fireBlastAnimation) {
+            if (fireBlastAnimation.phase === "projectile") {
+                enemyView.drawPlayerMagicProjectile(
+                    fireBlastAnimation,
+                    player.mageClass,
+                    1.5
+                );
+            } else {
+                enemyView.drawFireBlast(fireBlastAnimation);
+            }
+        }
+        if (mindSpellAnimation) {
+            enemyView.drawMindSpell(mindSpellAnimation);
         }
         playerView.drawShadow(player);
         this.drawWalls(walls, true);

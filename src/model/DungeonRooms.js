@@ -167,10 +167,10 @@ const ROOM_ASCII_LAYOUTS = Object.freeze({
     e3: Object.freeze([
         "OOOOOTTOOOOO",
         "OO-oo-----BO",
-        "Obe-------EO",
+        "Obe--------O",
         "O------OOOOO",
         "OB-----OOOOO",
-        "T----------T",
+        "T----E-----T",
         "T----------T",
         "OOOOObbBOOOO",
         "OOOOOBBBOOOO",
@@ -194,16 +194,16 @@ const ROOM_ASCII_LAYOUTS = Object.freeze({
     ]),
     e5: Object.freeze([
         "OOOOOTTOOOOO",
-        "OBbOOO----eO",
-        "Ob-OOO-bbOOO",
+        "OBbOO-----eO",
+        "Ob-OO--bbOOO",//changed
         "O--------OOO",
         "O----------O",
         "T---O------T",
         "T---OE-----T",
         "O----Bb----O",
         "O----OOOO--O",
-        "O---bOOOOB-O",
-        "OE--------bO",
+        "O--EbOOOOB-O",
+        "O---------bO",
         "OOOOOTTOOOOO"
     ]),
     e6: Object.freeze([

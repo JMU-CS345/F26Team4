@@ -8,7 +8,8 @@ const EnemiesClass = Object.freeze({
     GOBLIN: "goblin",
     SKELETON: "skeleton",
     EVILMAGE: "evil-mage",
-    GHOST: "ghost"
+    GHOST: "ghost",
+    BAT: "bat"
 });
 
 const MAGE_CLASS_STATS = Object.freeze({
@@ -64,6 +65,12 @@ const ENEMY_STATS = Object.freeze({
         health: 60,
         attackPower: 10,
         spellPower: 15
+    }),
+    [EnemiesClass.BAT]: Object.freeze({
+        name: "Bat",
+        health: 12,
+        attackPower: 2,
+        spellPower: 0
     })
 });
 
@@ -159,6 +166,23 @@ class Player extends Entity {
         this.healthPotion = 0;
         this.manaPotion = 0;
         this.mageClass = mageClass;
+        this.frostWard = false;
+    }
+
+    takeDamage(amount) {
+        if (this.frostWard) {
+            this.frostWard = false;
+            return this.health;
+        }
+
+        const previousHealth = this.health;
+        const result = super.takeDamage(amount);
+
+        if (this.health < previousHealth) {
+            this.hurtStartTime = millis();
+        }
+
+        return result;
     }
 }
 
