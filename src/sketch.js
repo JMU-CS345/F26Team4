@@ -1154,22 +1154,28 @@ function finishEnemyTurn() {
   }
 }
 
-function useCombatPotion(potionType) {
-  const potion = inventory.get(potionType);
-  if (!potion || potion.count <= 0) return false;
+function useCombatPotion(type) {
+  if (type === "health") {
+    if (player.healthPotion <= 0 || player.health >= player.maxHealth) {
+      return false;
+    }
 
-  if (potionType === HealPotion) {
-    if (player.health >= player.maxHealth) return false;
-    player.heal(potion.increase);
-  } else if (potionType === ManaPotion) {
-    if (player.mana >= player.maxMana) return false;
-    player.mana = Math.min(player.maxMana, player.mana + potion.increase);
-  } else {
-    return false;
+    player.health = Math.min(player.maxHealth, player.health + 10);
+    player.healthPotion -= 1;
+    return true;
   }
 
-  potion.count -= 1;
-  return true;
+  if (type === "mana") {
+    if (player.manaPotion <= 0 || player.mana >= player.maxMana) {
+      return false;
+    }
+
+    player.mana = Math.min(player.maxMana, player.mana + 5);
+    player.manaPotion -= 1;
+    return true;
+  }
+
+  return false;
 }
 
 function castCombatSpell() {
@@ -1650,9 +1656,9 @@ function keyPressed(event) {
   let actionUsed = false;
 
   if (pressedKey === "h") {
-    actionUsed = useCombatPotion(HealPotion);
+    actionUsed = useCombatPotion("health");
   } else if (pressedKey === "m") {
-    actionUsed = useCombatPotion(ManaPotion);
+    actionUsed = useCombatPotion("mana");
   } else if (pressedKey === "1") {
     actionUsed = castCombatSpell();
   } else if (pressedKey === "2") {
