@@ -35,7 +35,7 @@ let fireBlastAnimation = null;
 let mindSpellAnimation = null;
 let selectedCombatTarget = null;
 
-const COMBAT_START_RANGE = 300;
+const COMBAT_START_RANGE = 300; // Unused while enemy aggro range is disabled.
 const ENEMY_TURN_DELAY = 200;
 
 let arrows = [];
@@ -526,7 +526,8 @@ function setupDungeon(seed = Date.now(), options = {}) {
     }
     const position = positions[room.id];
     const size = DungeonRooms.gridCellSize;
-    return [new Chest(
+    const ChestType = room.type === "lockedChest" ? LockedChest : Chest;
+    return [new ChestType(
       position.x + room.width / 2,
       position.y + room.height / 2,
       size
@@ -1021,8 +1022,8 @@ function drawResourceCounters(healthBarY) {
   drawIconAndCount(96, 128, player.gold || 0, 25, firstRowY);
   drawIconAndCount(128, 128, player.keys || 0, 165, firstRowY);
 
-  drawIconAndCount(128, 144, inventory.get(HealPotion)?.count || 0, 25, potionRowY);
-  drawIconAndCount(112, 128, inventory.get(ManaPotion)?.count || 0, 165, potionRowY);
+  drawIconAndCount(128, 144, player.healthPotion || 0, 25, potionRowY);
+  drawIconAndCount(112, 128, player.manaPotion || 0, 165, potionRowY);
 
   pop();
 }
@@ -1033,8 +1034,8 @@ function readPlayerStatSnapshot() {
     mana: player.mana || 0,
     gold: player.gold || 0,
     keys: player.keys || 0,
-    healthPotions: inventory.get(HealPotion)?.count || 0,
-    manaPotions: inventory.get(ManaPotion)?.count || 0
+    healthPotions: player.healthPotion || 0,
+    manaPotions: player.manaPotion || 0
   };
 }
 
