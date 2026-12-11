@@ -620,7 +620,8 @@ function setupDungeon(seed = Date.now(), options = {}) {
         const angle = Math.random() * Math.PI * 2;
         const distance = 18 + Math.random() * 58;
         const x = spawnX + Math.cos(angle) * distance;
-        const y = spawnY + Math.sin(angle) * distance;
+        const verticalJitter = Math.random() * 24 - 12;
+        const y = spawnY + Math.sin(angle) * distance + verticalJitter;
 
         const insideRoom =
           x - 8 >= roomPosition.x &&
