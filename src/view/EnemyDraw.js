@@ -5,6 +5,12 @@ class EnemyView {
     push();
     noStroke();
 
+    if (isSelectedTarget) {
+      drawingContext.save();
+      drawingContext.shadowColor = "rgba(255, 235, 90, 0.95)";
+      drawingContext.shadowBlur = 18;
+    }
+
     if (enemy.enemyClass === "bat") {
       this.drawBat(enemy);
     } else if (enemy.enemyClass === "goblin") {
@@ -13,26 +19,16 @@ class EnemyView {
       this.drawOtherEnemy(enemy);
     }
 
+    if (isSelectedTarget) {
+      drawingContext.restore();
+    }
+
     if (enemy.burnTurns > 0) {
       this.drawBurningEffect(enemy);
     }
 
     if (enemy.attackAnimationUntil > millis()) {
       this.drawMeleeAttackEffect(enemy);
-    }
-
-    if (isSelectedTarget) {
-      push();
-      noFill();
-      stroke(255, 235, 90, 230);
-      strokeWeight(3);
-      const pulse = Math.sin(millis() / 120) * 2;
-      circle(
-        enemy.xpos,
-        enemy.ypos,
-        enemy.radius * 2 + 14 + pulse
-      );
-      pop();
     }
   
     this.drawHealthBar(enemy);
