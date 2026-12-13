@@ -62,12 +62,11 @@ const GOLD_DROPPED_ITEM_SIZE = 48;
 const GOLD_DROP_MIN = 5;
 const GOLD_DROP_MAX = 10;
 
-// Cumulative thresholds: 10% gold, 5% health potion, 5% mana potion, 5% key.
 const BARREL_DROP_TABLE = Object.freeze([
-    { type: "gold", chance: 0.10 },
+    { type: "gold", chance: 0.15 },
     { type: "healthPotion", chance: 0.05 },
     { type: "manaPotion", chance: 0.05 },
-    { type: "key", chance: 0.05 }
+    { type: "key", chance: 0.03 }
 ]);
 
 const DROPPED_ITEM_SPRITES = Object.freeze({
@@ -288,6 +287,295 @@ class Fountain extends WorldObject {
             return false;
         }
         this.used = true;
+        this.interactable = false;
+        return true;
+    }
+}
+
+const SHOP_SPRITE_SCALE = 3.125;
+const SHOP_KEEPER_SIZE = 88;
+const SHOP_KEEPER_FRAME_SIZE = 32;
+const SHOP_KEEPER_FRAME_COUNT = 2;
+const SHOP_KEEPER_FRAME_DURATION = 480;
+// First empty row under the shopkeeper's feet inside its 32px frame.
+const SHOP_KEEPER_FOOT_ROW = 23;
+const SHOP_KEEPER_WALL_STANDOFF = 15;
+
+// shop.png stacks the front view (32x16), the side view (16x32) and the back
+// view (32x16). shopkeeper.png uses one 32x32 row per view with two idle frames.
+// keeperDrop is how far the keeper's feet sit inside the counter (as a fraction
+// of the counter's drawn height) so the counter hides his legs. keeperInFront
+// draws him over the counter, needed when the shop faces away from the camera.
+const SHOP_DIRECTION_VIEWS = Object.freeze({
+    down: Object.freeze({
+        spriteX: 0,
+        spriteY: 0,
+        sourceWidth: 32,
+        sourceHeight: 16,
+        flipX: false,
+        keeperRow: 0,
+        keeperDrop: 0.5,
+        keeperInFront: false
+    }),
+    right: Object.freeze({
+        spriteX: 0,
+        spriteY: 16,
+        sourceWidth: 16,
+        sourceHeight: 32,
+        flipX: false,
+        keeperRow: 1,
+        keeperDrop: 0,
+        keeperInFront: false
+    }),
+    left: Object.freeze({
+        spriteX: 0,
+        spriteY: 16,
+        sourceWidth: 16,
+        sourceHeight: 32,
+        flipX: true,
+        keeperRow: 1,
+        keeperDrop: 0,
+        keeperInFront: false
+    }),
+    up: Object.freeze({
+        spriteX: 0,
+        spriteY: 48,
+        sourceWidth: 32,
+        sourceHeight: 16,
+        flipX: false,
+        keeperRow: 2,
+        keeperDrop: 1,
+        keeperInFront: true
+    })
+});
+
+// The shop sits on the wall opposite its only entrance and faces the room.
+const SHOP_ENTRANCE_WALLS = Object.freeze({
+    north: "south",
+    east: "west",
+    south: "north",
+    west: "east"
+});
+
+const SHOP_WALL_FACINGS = Object.freeze({
+    north: "down",
+    east: "left",
+    south: "up",
+    west: "right"
+});
+
+const SHOP_POTION_PRICE = 20;
+const SHOP_KEY_PRICE = 30;
+const SHOP_ITEM_PRICE = 50;
+const SHOP_POTION_STOCK = 3;
+const SHOP_KEY_STOCK = 1;
+const SHOP_ITEM_SLOTS = 3;
+const SHOP_ITEM_STOCK = 1;
+const SHOP_NOTICE_DURATION = 1600;
+const SHOP_INTERACTION_RANGE = 8;
+
+class Shop extends WorldObject {
+    constructor(room, position) {
+        const entranceSide = room?.tunnelSides?.[0];
+        const wallSide = SHOP_ENTRANCE_WALLS[entranceSide];
+        if (!wallSide) {
+            throw new RangeError("Shop rooms require exactly one entrance tunnel");
+        }
+        const facing = SHOP_WALL_FACINGS[wallSide];
+        const view = SHOP_DIRECTION_VIEWS[facing];
+        const cellSize = room.gridCellSize;
+        const drawWidth = view.sourceWidth * SHOP_SPRITE_SCALE;
+        const drawHeight = view.sourceHeight * SHOP_SPRITE_SCALE;
+        // Distance from the top of the keeper's frame to his feet.
+        const keeperFootOffset = SHOP_KEEPER_SIZE *
+            (SHOP_KEEPER_FOOT_ROW / SHOP_KEEPER_FRAME_SIZE) - SHOP_KEEPER_SIZE / 2;
+        const innerLeft = position.x + cellSize;
+        const innerTop = position.y + cellSize;
+        const innerRight = position.x + room.width - cellSize;
+        const innerBottom = position.y + room.height - cellSize;
+        const centerX = position.x + room.width / 2;
+        const centerY = position.y + room.height / 2;
+        const keeperFeetOffset = drawHeight * view.keeperDrop;
+
+        let spriteXpos;
+        let spriteYpos;
+        let keeperX;
+        let keeperY;
+        if (wallSide === "north") {
+            spriteXpos = centerX - drawWidth / 2;
+            spriteYpos = innerTop;
+            keeperX = centerX;
+            keeperY = spriteYpos + keeperFeetOffset - keeperFootOffset;
+        } else if (wallSide === "south") {
+            spriteXpos = centerX - drawWidth / 2;
+            spriteYpos = innerBottom - drawHeight;
+            keeperX = centerX;
+            keeperY = spriteYpos + keeperFeetOffset - keeperFootOffset;
+        } else if (wallSide === "west") {
+            spriteXpos = innerLeft;
+            spriteYpos = centerY - drawHeight / 2;
+            keeperX = innerLeft + SHOP_KEEPER_WALL_STANDOFF;
+            keeperY = centerY;
+        } else {
+            spriteXpos = innerRight - drawWidth;
+            spriteYpos = centerY - drawHeight / 2;
+            keeperX = innerRight - SHOP_KEEPER_WALL_STANDOFF;
+            keeperY = centerY;
+        }
+
+        super({
+            name: "Shop",
+            xpos: spriteXpos,
+            ypos: spriteYpos,
+            width: drawWidth,
+            height: drawHeight,
+            interactable: true
+        });
+        this.interactionRange = SHOP_INTERACTION_RANGE;
+        this.offers = [
+            {
+                id: "healthPotion",
+                label: "Health Potion",
+                price: SHOP_POTION_PRICE,
+                stock: SHOP_POTION_STOCK,
+                remaining: SHOP_POTION_STOCK
+            },
+            {
+                id: "manaPotion",
+                label: "Mana Potion",
+                price: SHOP_POTION_PRICE,
+                stock: SHOP_POTION_STOCK,
+                remaining: SHOP_POTION_STOCK
+            },
+            {
+                id: "key",
+                label: "Key",
+                price: SHOP_KEY_PRICE,
+                stock: SHOP_KEY_STOCK,
+                remaining: SHOP_KEY_STOCK
+            },
+            ...Array.from({ length: SHOP_ITEM_SLOTS }, (_, index) => ({
+                id: `item-${index + 1}`,
+                // Real shop items do not exist yet, so the slots stay placeholders.
+                label: `Placeholder Item ${index + 1}`,
+                price: SHOP_ITEM_PRICE,
+                stock: SHOP_ITEM_STOCK,
+                remaining: SHOP_ITEM_STOCK
+            }))
+        ];
+        this.notice = "";
+        this.noticeUntil = 0;
+        this.facing = facing;
+        this.wallSide = wallSide;
+        this.spriteX = view.spriteX;
+        this.spriteY = view.spriteY;
+        this.sourceWidth = view.sourceWidth;
+        this.sourceHeight = view.sourceHeight;
+        this.spriteFlipX = view.flipX;
+        this.spriteXpos = spriteXpos;
+        this.spriteYpos = spriteYpos;
+        this.spriteWidth = drawWidth;
+        this.spriteHeight = drawHeight;
+        this.keeperX = keeperX;
+        this.keeperY = keeperY;
+        this.keeperRow = view.keeperRow;
+        this.keeperFlipX = facing === "left";
+        this.keeperInFront = view.keeperInFront;
+        this.keeperSize = SHOP_KEEPER_SIZE;
+        this.keeperFrameSize = SHOP_KEEPER_FRAME_SIZE;
+        this.keeperFrameCount = SHOP_KEEPER_FRAME_COUNT;
+        this.keeperFrameDuration = SHOP_KEEPER_FRAME_DURATION;
+    }
+
+    buy(index, player) {
+        const offer = this.offers[index];
+        if (!offer) {
+            return false;
+        }
+        if (offer.remaining <= 0) {
+            this.showNotice("Sold out");
+            return false;
+        }
+        if ((player.gold || 0) < offer.price) {
+            this.showNotice("Not enough gold");
+            return false;
+        }
+
+        player.gold -= offer.price;
+        offer.remaining -= 1;
+        this.deliver(offer, player);
+        this.showNotice(`Bought ${offer.label}`);
+        return true;
+    }
+
+    deliver(offer, player) {
+        if (offer.id === "healthPotion") {
+            player.healthPotion = (player.healthPotion || 0) + 1;
+        } else if (offer.id === "manaPotion") {
+            player.manaPotion = (player.manaPotion || 0) + 1;
+        } else if (offer.id === "key") {
+            player.keys = (player.keys || 0) + 1;
+        }
+        // Placeholder item slots intentionally grant nothing yet.
+    }
+
+    showNotice(text) {
+        this.notice = text;
+        this.noticeUntil = Date.now() + SHOP_NOTICE_DURATION;
+    }
+}
+
+// Dungeon tile sheet regions for the locked door. A doorway in a north or
+// south wall shows the door face, an east or west doorway shows its side.
+const LOCKED_DOOR_FACE_SPRITE = Object.freeze({
+    spriteX: 96,
+    spriteY: 96,
+    sourceWidth: 32,
+    sourceHeight: 16
+});
+const LOCKED_DOOR_SIDE_SPRITE = Object.freeze({
+    spriteX: 96,
+    spriteY: 64,
+    sourceWidth: 16,
+    sourceHeight: 32
+});
+
+class LockedDoor extends WorldObject {
+    constructor(side, xpos, ypos, width, height) {
+        super({
+            name: "Locked Door",
+            xpos,
+            ypos,
+            width,
+            height,
+            interactable: true
+        });
+        const sprite = side === "east" || side === "west"
+            ? LOCKED_DOOR_SIDE_SPRITE
+            : LOCKED_DOOR_FACE_SPRITE;
+        this.side = side;
+        this.spriteX = sprite.spriteX;
+        this.spriteY = sprite.spriteY;
+        this.sourceWidth = sprite.sourceWidth;
+        this.sourceHeight = sprite.sourceHeight;
+        this.spriteXpos = xpos;
+        this.spriteYpos = ypos;
+        this.spriteWidth = width;
+        this.spriteHeight = height;
+        this.interactionRange = 5;
+        this.opened = false;
+    }
+
+    onInteract(entity) {
+        if (this.opened || !(entity instanceof Player)) {
+            return false;
+        }
+        if ((entity.keys || 0) < 1) {
+            return false;
+        }
+        entity.keys -= 1;
+        this.opened = true;
+        this.collidable = false;
         this.interactable = false;
         return true;
     }

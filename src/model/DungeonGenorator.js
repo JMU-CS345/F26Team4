@@ -1,14 +1,18 @@
 const DEFAULT_DUNGEON_ROOM_COUNT = 10;
-const GENERATED_ROOM_TYPES = Object.freeze(["enemy", "chest", "lockedChest", "special"]);
+const GENERATED_ROOM_TYPES = Object.freeze(["enemy", "chest", "lockedChest", "special", "shop"]);
 const GENERATED_ROOM_TYPE_COUNTS = Object.freeze({
     enemy: 4,
     chest: 1,
     lockedChest: 2,
-    special: 2
+    special: 2,
+    // The shop spawns exactly once and is always a dead end.
+    shop: 1
 });
 const MAX_SEED_ATTEMPTS = 20;
 const NON_ADJACENT_ROOM_TYPES = new Set(["chest", "special"]);
 const LOCKED_CHEST_BLOCKED_NEIGHBORS = new Set(["chest", "lockedChest", "miniboss"]);
+// These rooms are placed with a single tunnel and never gain extra connections.
+const SINGLE_CONNECTION_ROOM_TYPES = new Set(["miniboss", "shop"]);
 const OPPOSITE_ROOM_SIDE = Object.freeze({
     north: "south",
     east: "west",
@@ -220,7 +224,7 @@ function tryCreateDungeon(seed, roomTypes, templatesByType, random) {
             continue;
         }
 
-        const isMiniboss = type === "miniboss";
+        const isSingleConnectionRoom = SINGLE_CONNECTION_ROOM_TYPES.has(type);
         const candidateRoom = DungeonLayout.createRoomInstance({
             id,
             layout,
@@ -236,7 +240,7 @@ function tryCreateDungeon(seed, roomTypes, templatesByType, random) {
 
         for (let parentIndex = 0; parentIndex < rooms.length; parentIndex += 1) {
             const parent = rooms[parentIndex];
-            if (parent.type === "miniboss" ||
+            if (SINGLE_CONNECTION_ROOM_TYPES.has(parent.type) ||
                 !canConnectRoomTypes(parent.type, type)) {
                 continue;
             }
@@ -285,13 +289,14 @@ function tryCreateDungeon(seed, roomTypes, templatesByType, random) {
                 }
 
                 const extraConnections = [];
-                if (!isMiniboss) {
+                if (!isSingleConnectionRoom) {
                     for (let neighborIndex = 0; neighborIndex < rooms.length; neighborIndex += 1) {
                         if (neighborIndex === parentIndex) {
                             continue;
                         }
                         const neighbor = rooms[neighborIndex];
-                        if (!canConnectRoomTypes(neighbor.type, type)) {
+                        if (SINGLE_CONNECTION_ROOM_TYPES.has(neighbor.type) ||
+                            !canConnectRoomTypes(neighbor.type, type)) {
                             continue;
                         }
                         for (const neighborSide of roomSides) {

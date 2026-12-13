@@ -99,6 +99,13 @@ const LargeSpecialRoom = Object.freeze({
     height: 400
 });
 
+const ShopRoom = Object.freeze({
+    name: "$",
+    type: "shop",
+    width: 300,
+    height: 300
+});
+
 const DUNGEON_ROOM_LAYOUTS = Object.freeze({
     StartRoom,
     EnemyRoom1,
@@ -111,7 +118,8 @@ const DUNGEON_ROOM_LAYOUTS = Object.freeze({
     LockedChestRoom,
     MinibossRoom,
     SpecialRoom,
-    LargeSpecialRoom
+    LargeSpecialRoom,
+    ShopRoom
 });
 
 const ROOM_ASCII_LAYOUTS = Object.freeze({
@@ -253,6 +261,14 @@ const ROOM_ASCII_LAYOUTS = Object.freeze({
         "O------O",
         "Ob----bO",
         "OOOTTOOO"
+    ]),
+    $: Object.freeze([
+        "OOTTOO",
+        "OB--BO",
+        "T----T",
+        "T----T",
+        "OB--BO",
+        "OOTTOO"
     ]),
     mb: Object.freeze([
         "OOOOTTOOOO",
