@@ -67,7 +67,8 @@ const BARREL_DROP_TABLE = Object.freeze([
     { type: "gold", chance: 0.10 },
     { type: "healthPotion", chance: 0.05 },
     { type: "manaPotion", chance: 0.05 },
-    { type: "key", chance: 0.05 }
+    { type: "key", chance: 0.05 },
+    { type: "item", chance: 1.0 }, //test item chance
 ]);
 
 const DROPPED_ITEM_SPRITES = Object.freeze({
@@ -79,7 +80,8 @@ const DROPPED_ITEM_SPRITES = Object.freeze({
     }),
     healthPotion: Object.freeze({ spriteY: 144, spriteXs: [128], bobbing: true }),
     manaPotion: Object.freeze({ spriteY: 128, spriteXs: [112], bobbing: true }),
-    key: Object.freeze({ spriteY: 128, spriteXs: [128], bobbing: true })
+    key: Object.freeze({ spriteY: 128, spriteXs: [128], bobbing: true }),
+    item: Object.freeze({ spriteY: 128, spriteXs: [128], bobbing: true }) //test sprite
 });
 
 function rollBarrelDrop() {
@@ -100,7 +102,7 @@ function rollBarrelDrop() {
 }
 
 class DroppedItem extends WorldObject {
-    constructor(type, centerX, centerY, goldAmount = 0) {
+    constructor(type, centerX, centerY, goldAmount = 0, item = null, ePickup = false) {
         const sprite = DROPPED_ITEM_SPRITES[type];
         if (!sprite) {
             throw new RangeError(`Unknown dropped item type: ${type}`);
@@ -112,7 +114,8 @@ class DroppedItem extends WorldObject {
             ypos: centerY - size / 2,
             width: size,
             height: size,
-            collidable: false
+            collidable: false,
+            interactable: ePickup
         });
         this.type = type;
         this.spriteX = sprite.spriteXs[Math.floor(Math.random() * sprite.spriteXs.length)];
@@ -120,6 +123,7 @@ class DroppedItem extends WorldObject {
         this.bobbing = sprite.bobbing;
         this.goldAmount = goldAmount;
         this.bobPhase = Math.random() * Math.PI * 2;
+        this.item = item;
     }
 
     pickup(player) {
@@ -131,8 +135,17 @@ class DroppedItem extends WorldObject {
             player.healthPotion = (player.healthPotion || 0) + 1;
         } else if (this.type === "manaPotion") {
             player.manaPotion = (player.manaPotion || 0) + 1;
+        } else if (this.type === "item") {
+            addItem(this.item);
         }
         return true;
+    }
+
+    getInteractionPromptPosition() {
+        return {
+            x: this.spriteXpos + this.spriteSize / 2,
+            y: this.spriteYpos - 10
+        };
     }
 }
 
@@ -172,12 +185,23 @@ class Barrel extends WorldObject {
 
         const drop = rollBarrelDrop();
         if (drop) {
-            this.drop = new DroppedItem(
+            if (drop.type == "item") {
+                this.drop = new DroppedItem(
+                    drop.type,
+                    this.xpos + this.width / 2,
+                    this.ypos + this.height / 2,
+                    drop.goldAmount,
+                    new Armor("Gold", "armor", 100), //test item
+                    true
+                );
+            } else {
+                this.drop = new DroppedItem(
                 drop.type,
                 this.xpos + this.width / 2,
                 this.ypos + this.height / 2,
-                drop.goldAmount
-            );
+                drop.goldAmount,
+                );
+            }
         }
     }
 }

@@ -145,6 +145,9 @@ class PlayerController {
       const drop = object.drop;
       if (!drop) continue;
       const pickupRadius = this.player.radius + drop.width / 2;
+      if (drop.interactable) {
+        continue;
+      }
       if (drop.collidesWithCircle(this.player.xpos, this.player.ypos, pickupRadius)) {
         drop.pickup(this.player);
         object.drop = null;
