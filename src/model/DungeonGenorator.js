@@ -1,12 +1,18 @@
 const DEFAULT_DUNGEON_ROOM_COUNT = 10;
-const GENERATED_ROOM_TYPES = Object.freeze(["enemy", "chest", "special"]);
+const GENERATED_ROOM_TYPES = Object.freeze(["enemy", "chest", "lockedChest", "special", "shop"]);
 const GENERATED_ROOM_TYPE_COUNTS = Object.freeze({
     enemy: 4,
-    chest: 2,
-    special: 2
+    chest: 1,
+    lockedChest: 2,
+    special: 2,
+    // The shop spawns exactly once and is always a dead end.
+    shop: 1
 });
 const MAX_SEED_ATTEMPTS = 20;
 const NON_ADJACENT_ROOM_TYPES = new Set(["chest", "special"]);
+const LOCKED_CHEST_BLOCKED_NEIGHBORS = new Set(["chest", "lockedChest", "miniboss"]);
+// These rooms are placed with a single tunnel and never gain extra connections.
+const SINGLE_CONNECTION_ROOM_TYPES = new Set(["miniboss", "shop"]);
 const OPPOSITE_ROOM_SIDE = Object.freeze({
     north: "south",
     east: "west",
@@ -46,7 +52,11 @@ function createRoomTypes(random) {
     );
     const firstRoomType = generatedTypes.splice(generatedTypes.indexOf("chest"), 1)[0];
     const remainingTypes = shuffleWithSeededRandom(generatedTypes, random);
-    const secondRoomIndex = remainingTypes.findIndex((type) => type !== "special");
+    // The start room has a single tunnel and the chest room cannot connect to a
+    // locked chest or a special room, so the second room must be an enemy room.
+    const secondRoomIndex = remainingTypes.findIndex((type) =>
+        type !== "special" && type !== "lockedChest"
+    );
     const secondRoomType = remainingTypes.splice(secondRoomIndex, 1)[0];
     return [
         "start",
@@ -144,6 +154,10 @@ function samePosition(first, second) {
 }
 
 function canConnectRoomTypes(firstType, secondType) {
+    if (firstType === "lockedChest" || secondType === "lockedChest") {
+        const otherType = firstType === "lockedChest" ? secondType : firstType;
+        return !LOCKED_CHEST_BLOCKED_NEIGHBORS.has(otherType);
+    }
     return !(NON_ADJACENT_ROOM_TYPES.has(firstType) &&
         NON_ADJACENT_ROOM_TYPES.has(secondType));
 }
@@ -171,9 +185,6 @@ function tryCreateDungeon(seed, roomTypes, templatesByType, random) {
         const optionalBarrelCount = DungeonRooms.asciiLayouts[layout.name]
             .join("")
             .split("b").length - 1;
-        const optionalEnemyCount = DungeonRooms.asciiLayouts[layout.name]
-            .join("")
-            .split("e").length - 1;
         const optionalWallCount = DungeonRooms.asciiLayouts[layout.name]
             .join("")
             .split("o").length - 1;
@@ -181,10 +192,13 @@ function tryCreateDungeon(seed, roomTypes, templatesByType, random) {
             { length: optionalBarrelCount },
             () => random() < 1 / 3
         );
-        const enemySpawnRolls = Array.from(
-            { length: optionalEnemyCount },
-            () => random() < 1 / 3
-        );
+        const enemyMarkerCount = DungeonRooms.asciiLayouts[layout.name]
+            .join("")
+            .split("e").length - 1;
+        // Keep later seeded rolls stable now that e markers always spawn.
+        for (let enemyIndex = 0; enemyIndex < enemyMarkerCount; enemyIndex += 1) {
+            random();
+        }
         const wallSpawnRolls = Array.from(
             { length: optionalWallCount },
             () => random() < 1 / 3
@@ -201,7 +215,6 @@ function tryCreateDungeon(seed, roomTypes, templatesByType, random) {
                 gridY: 0,
                 tunnelSides: [startTunnelSide],
                 barrelSpawnRolls,
-                enemySpawnRolls,
                 wallSpawnRolls
             });
             rooms.push(startRoom);
@@ -210,7 +223,7 @@ function tryCreateDungeon(seed, roomTypes, templatesByType, random) {
             continue;
         }
 
-        const isMiniboss = type === "miniboss";
+        const isSingleConnectionRoom = SINGLE_CONNECTION_ROOM_TYPES.has(type);
         const candidateRoom = DungeonLayout.createRoomInstance({
             id,
             layout,
@@ -219,14 +232,13 @@ function tryCreateDungeon(seed, roomTypes, templatesByType, random) {
             tunnelSides: roomSides,
             flip,
             barrelSpawnRolls,
-            enemySpawnRolls,
             wallSpawnRolls
         });
         const placements = [];
 
         for (let parentIndex = 0; parentIndex < rooms.length; parentIndex += 1) {
             const parent = rooms[parentIndex];
-            if (parent.type === "miniboss" ||
+            if (SINGLE_CONNECTION_ROOM_TYPES.has(parent.type) ||
                 !canConnectRoomTypes(parent.type, type)) {
                 continue;
             }
@@ -275,13 +287,14 @@ function tryCreateDungeon(seed, roomTypes, templatesByType, random) {
                 }
 
                 const extraConnections = [];
-                if (!isMiniboss) {
+                if (!isSingleConnectionRoom) {
                     for (let neighborIndex = 0; neighborIndex < rooms.length; neighborIndex += 1) {
                         if (neighborIndex === parentIndex) {
                             continue;
                         }
                         const neighbor = rooms[neighborIndex];
-                        if (!canConnectRoomTypes(neighbor.type, type)) {
+                        if (SINGLE_CONNECTION_ROOM_TYPES.has(neighbor.type) ||
+                            !canConnectRoomTypes(neighbor.type, type)) {
                             continue;
                         }
                         for (const neighborSide of roomSides) {
@@ -413,7 +426,6 @@ function tryCreateDungeon(seed, roomTypes, templatesByType, random) {
             tunnelSides: roomSides,
             rotation: candidateRoom.rotation,
             barrelSpawnRolls: candidateRoom.barrelSpawnRolls,
-            enemySpawnRolls: candidateRoom.enemySpawnRolls,
             wallSpawnRolls: candidateRoom.wallSpawnRolls
         });
         rooms.push(placedRoom);
@@ -438,7 +450,6 @@ function tryCreateDungeon(seed, roomTypes, templatesByType, random) {
             rotation: room.rotation,
             tunnelSides: [...connectedSides.get(room.id)],
             barrelSpawnRolls: room.barrelSpawnRolls,
-            enemySpawnRolls: room.enemySpawnRolls,
             wallSpawnRolls: room.wallSpawnRolls
         });
     });

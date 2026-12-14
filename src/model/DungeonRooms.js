@@ -71,6 +71,13 @@ const ChestRoom = Object.freeze({
     height: 300
 });
 
+const LockedChestRoom = Object.freeze({
+    name: "lc",
+    type: "lockedChest",
+    width: 300,
+    height: 300
+});
+
 const MinibossRoom = Object.freeze({
     name: "mb",
     type: "miniboss",
@@ -92,6 +99,13 @@ const LargeSpecialRoom = Object.freeze({
     height: 400
 });
 
+const ShopRoom = Object.freeze({
+    name: "$",
+    type: "shop",
+    width: 300,
+    height: 300
+});
+
 const DUNGEON_ROOM_LAYOUTS = Object.freeze({
     StartRoom,
     EnemyRoom1,
@@ -101,9 +115,11 @@ const DUNGEON_ROOM_LAYOUTS = Object.freeze({
     EnemyRoom5,
     EnemyRoom6,
     ChestRoom,
+    LockedChestRoom,
     MinibossRoom,
     SpecialRoom,
-    LargeSpecialRoom
+    LargeSpecialRoom,
+    ShopRoom
 });
 
 const ROOM_ASCII_LAYOUTS = Object.freeze({
@@ -112,14 +128,11 @@ const ROOM_ASCII_LAYOUTS = Object.freeze({
     O: wall
     T: possible tunnel opening
     -: floor
-    E: enemy spawn
-    e: chance of enemy spawn
+    E: group of two enemy spawns
+    e: single enemy spawn
     B: barrel
     b: chance of barrel
     o: chance of wall (one in three)
-    M: miniboss spawn point
-    C: chest
-    S: special
     */
     start: Object.freeze([
         "OOOTTOOO",
@@ -137,40 +150,40 @@ const ROOM_ASCII_LAYOUTS = Object.freeze({
         "Oe-OO----bOO",
         "O--OOb---eoO",
         "O--OO------O",
-        "T--b-------T",
+        "T--b-----e-T",
         "T----------T",
-        "O----------O",
+        "O-----e----O",
         "O------OOB-O",
-        "OB-E---OO--O",
+        "OB-----OO--O",
         "OOo-------bO",
         "OOOOOTTOOOOO"
     ]),
     e2: Object.freeze([
         "OOOOOTTOOOOO",
-        "ObbO---BOOOO",
-        "O-EO----oOOO",
+        "OBBO---BOOOO",
+        "O-EO----bOOO",
         "O--o---eOOOO",
-        "O------bOOOO",
+        "O------BOOOO",
         "T------b---T",
         "T----------T",
         "OOo------BOO",
-        "OOOo--E-oOOO",
-        "OOOO----OOOO",
+        "OOOo----oOOO",
+        "OOOO-e--OOOO",
         "OOOOb--bOOOO",
         "OOOOOTTOOOOO"
     ]),
     e3: Object.freeze([
         "OOOOOTTOOOOO",
         "OO-oo-----BO",
-        "Obe-------EO",
+        "Obe-------eO",
         "O------OOOOO",
         "OB-----OOOOO",
         "T----------T",
         "T----------T",
         "OOOOObbBOOOO",
         "OOOOOBBBOOOO",
-        "OO------bOOO",
-        "OE--o--o--bO",
+        "OO--e---bOOO",
+        "O------o--bO",
         "OOOOOTTOOOOO"
     ]),
     e4: Object.freeze([
@@ -183,27 +196,27 @@ const ROOM_ASCII_LAYOUTS = Object.freeze({
         "T----------T",
         "O--------bOO",
         "O--BOO----OO",
-        "O--bOO-----O",
-        "O-e-------EO",
+        "O--bOOe----O",
+        "O----------O",
         "OOOOOTTOOOOO"
     ]),
     e5: Object.freeze([
         "OOOOOTTOOOOO",
-        "OBbOOO----eO",
-        "Ob-OOO-bbOOO",
+        "OBbOO---e-BO",
+        "Ob-OO--bbOOO",//changed
         "O--------OOO",
         "O----------O",
+        "T---O-E----T",
         "T---O------T",
-        "T---OE-----T",
         "O----Bb----O",
         "O----OOOO--O",
-        "O---bOOOOB-O",
-        "OE--------bO",
+        "O--EbOOOOB-O",
+        "O---------bO",
         "OOOOOTTOOOOO"
     ]),
     e6: Object.freeze([
         "OOOOOTTOOOOO",
-        "OOo------OOO",
+        "OOo---e--OOO",
         "OO--------bO",
         "O----------O",
         "O---OBBO---O",
@@ -217,36 +230,52 @@ const ROOM_ASCII_LAYOUTS = Object.freeze({
     ]),
     c: Object.freeze([
         "OOTTOO",
-        "Ob--oO",
-        "T-C--T",
+        "O----O",
         "T----T",
-        "Ob--bO",
+        "T----T",
+        "O----O",
+        "OOTTOO"
+    ]),
+    lc: Object.freeze([
+        "OOTTOO",
+        "O----O",
+        "T----T",
+        "T----T",
+        "O----O",
         "OOTTOO"
     ]),
     s: Object.freeze([
         "OOTTOO",
-        "Oo--bO",
-        "T-S--T",
+        "O----O",
         "T----T",
-        "O---oO",
+        "T----T",
+        "O----O",
         "OOTTOO"
     ]),
     s2: Object.freeze([
         "OOOTTOOO",
-        "Oob---oO",
-        "O-----bO",
-        "T--S---T",
+        "Ob-----O",
+        "O------O",
         "T------T",
-        "O-----bO",
-        "Ob----OO",
+        "T------T",
+        "O------O",
+        "Ob----bO",
         "OOOTTOOO"
+    ]),
+    $: Object.freeze([
+        "OOTTOO",
+        "OB--BO",
+        "T----T",
+        "T----T",
+        "OB--BO",
+        "OOTTOO"
     ]),
     mb: Object.freeze([
         "OOOOTTOOOO",
         "O--------O",
         "O--------O",
         "O--------O",
-        "T---M----T",
+        "T--------T",
         "T--------T",
         "O--------O",
         "O--------O",
@@ -304,7 +333,7 @@ function flipRoomGrid(grid, flip) {
 }
 
 function parseRoomAscii(
-    layout, tunnelSides, rotation, barrelSpawnRolls, enemySpawnRolls, wallSpawnRolls, flip
+    layout, tunnelSides, rotation, barrelSpawnRolls, wallSpawnRolls, flip
 ) {
     const asciiRows = ROOM_ASCII_LAYOUTS[layout.name];
     if (!asciiRows || asciiRows.length === 0) {
@@ -332,13 +361,18 @@ function parseRoomAscii(
     const walls = [];
     const enemySpawnPoints = [];
     const barrelSpawnPoints = [];
-    const specialSpawnPoints = [];
-    let chestSpawnPoint = null;
-    let minibossSpawnPoint = null;
+    const centerSpawnPoint = Object.freeze({
+        x: layout.width / 2,
+        y: layout.height / 2
+    });
+    const specialSpawnPoints = layout.type === "special" ? [centerSpawnPoint] : [];
+    const chestSpawnPoint = ["chest", "lockedChest"].includes(layout.type)
+        ? centerSpawnPoint
+        : null;
+    const minibossSpawnPoint = layout.type === "miniboss" ? centerSpawnPoint : null;
     const tunnelMarkerCounts = new Map();
-    const validTokens = new Set(["O", "o", "B", "b", "-", "T", "E", "e", "S", "C", "M"]);
+    const validTokens = new Set(["O", "o", "B", "b", "-", "T", "E", "e"]);
     let optionalBarrelIndex = 0;
-    let optionalEnemyIndex = 0;
     let optionalWallIndex = 0;
 
     for (let gridY = 0; gridY < gridHeight; gridY += 1) {
@@ -448,38 +482,15 @@ function parseRoomAscii(
             } else if (token === "E") {
                 enemySpawnPoints.push(Object.freeze({
                     x: x + cellSize / 2,
-                    y: y + cellSize / 2
+                    y: y + cellSize / 2,
+                    enemyUnits: 2
                 }));
             } else if (token === "e") {
-                if (enemySpawnRolls[optionalEnemyIndex] &&
-                    enemySpawnPoints.length < 2) {
-                    enemySpawnPoints.push(Object.freeze({
-                        x: x + cellSize / 2,
-                        y: y + cellSize / 2
-                    }));
-                }
-                optionalEnemyIndex += 1;
-            } else if (token === "S") {
-                specialSpawnPoints.push(Object.freeze({
-                    x: layout.width / 2,
-                    y: layout.height / 2
+                enemySpawnPoints.push(Object.freeze({
+                    x: x + cellSize / 2,
+                    y: y + cellSize / 2,
+                    enemyUnits: 1
                 }));
-            } else if (token === "C") {
-                if (chestSpawnPoint) {
-                    throw new RangeError(`Room layout ${layout.name} can only define one chest spawn point`);
-                }
-                chestSpawnPoint = Object.freeze({
-                    x: layout.width / 2,
-                    y: layout.height / 2
-                });
-            } else if (token === "M") {
-                if (layout.type !== "miniboss" || minibossSpawnPoint) {
-                    throw new RangeError(`Room layout ${layout.name} can only define one miniboss spawn point`);
-                }
-                minibossSpawnPoint = Object.freeze({
-                    x: layout.width / 2,
-                    y: layout.height / 2
-                });
             }
         }
     }
@@ -497,21 +508,17 @@ function parseRoomAscii(
     if (layout.type === "enemy" && enemySpawnPoints.length < 1) {
         throw new RangeError(`Enemy room layout ${layout.name} must define at least one enemy spawn point`);
     }
-    if (layout.type === "chest" && !chestSpawnPoint) {
-        throw new RangeError(`Chest room layout ${layout.name} must define a chest spawn point`);
-    }
-    if (layout.type === "special" && specialSpawnPoints.length !== 1) {
-        throw new RangeError(`Special room layout ${layout.name} must define exactly one special spawn point`);
-    }
-    if (layout.type === "miniboss" && !minibossSpawnPoint) {
-        throw new RangeError(`Miniboss room layout ${layout.name} must define a miniboss spawn point`);
+    if (["chest", "lockedChest"].includes(layout.type) && !chestSpawnPoint ||
+        layout.type === "special" && specialSpawnPoints.length !== 1 ||
+        layout.type === "miniboss" && !minibossSpawnPoint) {
+        throw new RangeError(`Room layout ${layout.name} must define its centered room object`);
     }
 
     // Pick wall cases from the floor cells around every wall.
     const wallCells = new Set(walls.map((wall) =>
         `${Math.round(wall.xpos / cellSize)},${Math.round(wall.ypos / cellSize)}`
     ));
-    const openTokens = new Set(["-", "o", "T", "B", "b", "E", "e", "S", "C", "M"]);
+    const openTokens = new Set(["-", "o", "T", "B", "b", "E", "e"]);
     for (const wall of walls) {
         if (!Number.isFinite(wall.xpos) || !Number.isFinite(wall.ypos)) continue;
         const gx = Math.round(wall.xpos / cellSize);
@@ -602,8 +609,7 @@ function createRoomTunnels(layout, tunnelSides, gridCellSize) {
 }
 
 function createRoom(
-    layout, tunnelSides, rotation = 0, barrelSpawnRolls, enemySpawnRolls,
-    wallSpawnRolls, flip = null
+    layout, tunnelSides, rotation = 0, barrelSpawnRolls, wallSpawnRolls, flip = null
 ) {
     const knownLayouts = Object.values(DUNGEON_ROOM_LAYOUTS);
     const roomLayout = typeof layout === "string"
@@ -622,9 +628,6 @@ function createRoom(
     const optionalBarrelCount = ROOM_ASCII_LAYOUTS[roomLayout.name]
         .join("")
         .split("b").length - 1;
-    const optionalEnemyCount = ROOM_ASCII_LAYOUTS[roomLayout.name]
-        .join("")
-        .split("e").length - 1;
     const optionalWallCount = ROOM_ASCII_LAYOUTS[roomLayout.name]
         .join("")
         .split("o").length - 1;
@@ -635,14 +638,6 @@ function createRoom(
         resolvedBarrelSpawnRolls.length !== optionalBarrelCount ||
         resolvedBarrelSpawnRolls.some((roll) => typeof roll !== "boolean")) {
         throw new TypeError(`Room layout ${roomLayout.name} requires one boolean barrel roll per b marker`);
-    }
-    const resolvedEnemySpawnRolls = enemySpawnRolls === undefined
-        ? Array.from({ length: optionalEnemyCount }, () => Math.random() < 1 / 3)
-        : enemySpawnRolls;
-    if (!Array.isArray(resolvedEnemySpawnRolls) ||
-        resolvedEnemySpawnRolls.length !== optionalEnemyCount ||
-        resolvedEnemySpawnRolls.some((roll) => typeof roll !== "boolean")) {
-        throw new TypeError(`Room layout ${roomLayout.name} requires one boolean enemy roll per e marker`);
     }
     const resolvedWallSpawnRolls = wallSpawnRolls === undefined
         ? Array.from({ length: optionalWallCount }, () => Math.random() < 1 / 3)
@@ -667,8 +662,7 @@ function createRoom(
     }
 
     const roomGeometry = parseRoomAscii(
-        roomLayout, sides, rotation, resolvedBarrelSpawnRolls, resolvedEnemySpawnRolls,
-        resolvedWallSpawnRolls, flip
+        roomLayout, sides, rotation, resolvedBarrelSpawnRolls, resolvedWallSpawnRolls, flip
     );
     return {
         ...roomLayout,
@@ -677,7 +671,6 @@ function createRoom(
         rotation,
         flip,
         barrelSpawnRolls: [...resolvedBarrelSpawnRolls],
-        enemySpawnRolls: [...resolvedEnemySpawnRolls],
         wallSpawnRolls: [...resolvedWallSpawnRolls],
         tunnelSides: [...sides],
         tunnels: createRoomTunnels(roomLayout, sides, roomGeometry.gridCellSize),

@@ -1,10 +1,9 @@
 class CombatController {
-  constructor(playerDamage = 20, playerRange = 40) {
+  constructor(playerDamage = 20) {
     this.playerDamage = playerDamage;
-    this.playerRange = playerRange;
   }
 
-  playerAttack(player, enemies) {
+  playerAttack(player, enemies, damage = this.playerDamage) {
     const target = enemies
       .filter((enemy) => enemy.isAlive)
       .map((enemy) => ({
@@ -14,41 +13,11 @@ class CombatController {
           player.ypos - enemy.ypos
         )
       }))
-      .filter((candidate) => candidate.distance <= this.playerRange)
       .sort((a, b) => a.distance - b.distance)[0];
 
     if (!target) return null;
 
-    target.enemy.takeDamage(this.playerDamage);
+    target.enemy.takeDamage(damage);
     return target.enemy;
   }
-
-  enemyAttack(player, enemies, arrows) {
-    for (const enemy of enemies) {
-        if (!enemy.isAlive) continue;
-
-        const dx = player.xpos - enemy.xpos;
-        const dy = player.ypos - enemy.ypos;
-        const distance = Math.hypot(dx, dy);
-
-        if (enemy.attackType === "ranged") {
-        if (distance <= enemy.attackRange && distance > 0) {
-            arrows.push({
-            x: enemy.xpos,
-            y: enemy.ypos,
-            vx: (dx / distance) * ARROW_SPEED,
-            vy: (dy / distance) * ARROW_SPEED,
-            radius: ARROW_RADIUS,
-            damage: enemy.attackPower
-            });
-        }
-        } else {
-        const meleeRange = player.radius + enemy.radius + 8;
-
-        if (distance <= meleeRange) {
-            enemy.attack(player);
-        }
-        }
-    }
-    }
 }

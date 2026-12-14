@@ -4,10 +4,11 @@ let titleAngle = 0;
 let titleRotate = true;
 
 function drawTitleScreen() {
-    background(27, 18, 37);
+    const uiScale = getUIScale();
+    background(85, 85, 85);
     for (let y = 0; y < height; y++) {
         n = map(y, 0, height, 0, 1);
-        let newColor = lerpColor(color(161, 52, 235), color(225, 70, 255), n);
+        let newColor = lerpColor(color(75, 75, 75), color(135, 135, 135), n);
         stroke(newColor);
         line(0, y, width, y);
     }
@@ -17,16 +18,17 @@ function drawTitleScreen() {
     textAlign(CENTER, CENTER);
     translate(width / 2, height / 3);
 
-    if (titleSize >= 55) {
+    titleSize = constrain(titleSize, 45 * uiScale, 55 * uiScale);
+    if (titleSize >= 55 * uiScale) {
         titleIncrease = false;
-    } else if (titleSize <= 45) {
+    } else if (titleSize <= 45 * uiScale) {
         titleIncrease = true;
     }
 
     if (titleIncrease) {
-        titleSize += 0.4;
+        titleSize += 0.4 * uiScale;
     } else {
-        titleSize -= 0.4;
+        titleSize -= 0.4 * uiScale;
     }
 
     if (titleAngle >= 10) {
@@ -44,7 +46,7 @@ function drawTitleScreen() {
     textSize(titleSize);
     fill(200, 20, 240);
     stroke(50, 20, 100);
-    strokeWeight(6);
+    strokeWeight(6 * uiScale);
     text("MageQuest", 0, 0);
     pop();
 
@@ -52,23 +54,24 @@ function drawTitleScreen() {
         fill(255);
         noStroke();
         textAlign(CENTER, CENTER);
-        textSize(16);
+        textSize(16 * uiScale);
         text(mageSelectError, width / 2, height * 0.92);
     }
 }
 
 function drawMageSelect() {
-    background(150, 0, 0);
+    const uiScale = getUIScale();
+    background(110, 110, 110);
     textAlign(CENTER, CENTER);
 
-    textSize(48);
+    textSize(48 * uiScale);
     text("Choose a Mage Type", width / 2, height / 3);
     if (mageSelectError) {
         fill(255, 220, 220);
         noStroke();
         textAlign(CENTER, CENTER);
-        textSize(14);
-        text(mageSelectError, width / 2, height * 0.88, width - 32, 60);
+        textSize(14 * uiScale);
+        text(mageSelectError, width / 2, height * 0.88, width - 32 * uiScale, 60 * uiScale);
     }
 }
 
@@ -91,17 +94,40 @@ function drawSaveFiles() {
 }
 
 
-function selectMage(type, seed = Date.now()) {
+function selectMage(type, seed = Date.now(), learnedMoveIds = null) {
     mageType = type;
     mageSelectError = "";
 
 
     try {
         setupDungeon(seed);
+        if (Array.isArray(learnedMoveIds)) {
+            const availableMoves = new Map(
+                [...player.learnedMoves, ...SCROLL_MOVE_POOL]
+                    .map((move) => [move.id, move])
+            );
+            const restoredMoves = [];
+            for (const moveId of learnedMoveIds) {
+                const move = availableMoves.get(moveId);
+                if (
+                    !move ||
+                    restoredMoves.some((knownMove) => knownMove.id === move.id) ||
+                    restoredMoves.filter((knownMove) =>
+                        knownMove.category === move.category
+                    ).length >= 3
+                ) {
+                    continue;
+                }
+                restoredMoves.push({ ...move });
+            }
+            if (restoredMoves.length > 0) {
+                player.learnedMoves = restoredMoves;
+            }
+        }
         //player = new Player(mageType, "Mage", 100, 100);
         playerController = new PlayerController(player);
-        playerView = new PlayerView();
-        enemyView = new EnemyView();
+        playerView = createPlayerView(mageType);
+        enemyView = new EnemyView(enemySpriteSheets, playerView.shadowSheet);
         dungeonView = new DungeonView();
         startButton.hide();
         generateDungeonButton.hide();
@@ -114,7 +140,6 @@ function selectMage(type, seed = Date.now()) {
         gameState = "game";
         console.log("Selected:", mageType);
         saveButton();
-        inventoryButton();
         gameState = "game";
     } catch (error) {
         console.error("Could not start the dungeon:", error);
@@ -123,7 +148,7 @@ function selectMage(type, seed = Date.now()) {
     }
 }
 
-function drawHealthBar(x, y, w, h, health, maxHealth) {
+function drawHealthBar(x, y, w, h, health, maxHealth, uiScale = getUIScale()) {
     // background (empty) bar
     fill(60, 60, 60);
     noStroke();
@@ -139,12 +164,12 @@ function drawHealthBar(x, y, w, h, health, maxHealth) {
 
     // border
     stroke(0);
-    strokeWeight(2);
+    strokeWeight(1.5 * uiScale);
     noFill();
     rect(x, y, w, h);
 }
 
-function drawManaBar(x, y, w, h, mana, maxMana) {
+function drawManaBar(x, y, w, h, mana, maxMana, uiScale = getUIScale()) {
     // background (empty) bar
     fill(60, 60, 60);
     noStroke();
@@ -157,7 +182,7 @@ function drawManaBar(x, y, w, h, mana, maxMana) {
 
     // border
     stroke(0);
-    strokeWeight(2);
+    strokeWeight(1.5 * uiScale);
     noFill();
     rect(x, y, w, h);
 }
