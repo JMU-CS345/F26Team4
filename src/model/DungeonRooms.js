@@ -71,6 +71,13 @@ const ChestRoom = Object.freeze({
     height: 300
 });
 
+const LockedChestRoom = Object.freeze({
+    name: "lc",
+    type: "lockedChest",
+    width: 300,
+    height: 300
+});
+
 const MinibossRoom = Object.freeze({
     name: "mb",
     type: "miniboss",
@@ -101,6 +108,7 @@ const DUNGEON_ROOM_LAYOUTS = Object.freeze({
     EnemyRoom5,
     EnemyRoom6,
     ChestRoom,
+    LockedChestRoom,
     MinibossRoom,
     SpecialRoom,
     LargeSpecialRoom
@@ -159,15 +167,15 @@ const ROOM_ASCII_LAYOUTS = Object.freeze({
     e3: Object.freeze([
         "OOOOOTTOOOOO",
         "OO-oo-----BO",
-        "Obe-------EO",
+        "Obe--------O",
         "O------OOOOO",
         "OB-----OOOOO",
-        "T----------T",
+        "T----E-----T",
         "T----------T",
         "OOOOObbBOOOO",
         "OOOOOBBBOOOO",
         "OO------bOOO",
-        "OE--o--o--bO",
+        "O--Eo--o--bO",
         "OOOOOTTOOOOO"
     ]),
     e4: Object.freeze([
@@ -186,16 +194,16 @@ const ROOM_ASCII_LAYOUTS = Object.freeze({
     ]),
     e5: Object.freeze([
         "OOOOOTTOOOOO",
-        "OBbOOO----eO",
-        "Ob-OOO-bbOOO",
+        "OBbOO-----eO",
+        "Ob-OO--bbOOO",//changed
         "O--------OOO",
         "O----------O",
         "T---O------T",
         "T---OE-----T",
         "O----Bb----O",
         "O----OOOO--O",
-        "O---bOOOOB-O",
-        "OE--------bO",
+        "O--EbOOOOB-O",
+        "O---------bO",
         "OOOOOTTOOOOO"
     ]),
     e6: Object.freeze([
@@ -213,6 +221,14 @@ const ROOM_ASCII_LAYOUTS = Object.freeze({
         "OOOOOTTOOOOO"
     ]),
     c: Object.freeze([
+        "OOTTOO",
+        "O----O",
+        "T----T",
+        "T----T",
+        "O----O",
+        "OOTTOO"
+    ]),
+    lc: Object.freeze([
         "OOTTOO",
         "O----O",
         "T----T",
@@ -334,7 +350,9 @@ function parseRoomAscii(
         y: layout.height / 2
     });
     const specialSpawnPoints = layout.type === "special" ? [centerSpawnPoint] : [];
-    const chestSpawnPoint = layout.type === "chest" ? centerSpawnPoint : null;
+    const chestSpawnPoint = ["chest", "lockedChest"].includes(layout.type)
+        ? centerSpawnPoint
+        : null;
     const minibossSpawnPoint = layout.type === "miniboss" ? centerSpawnPoint : null;
     const tunnelMarkerCounts = new Map();
     const validTokens = new Set(["O", "o", "B", "b", "-", "T", "E", "e"]);
@@ -477,7 +495,7 @@ function parseRoomAscii(
     if (layout.type === "enemy" && enemySpawnPoints.length < 1) {
         throw new RangeError(`Enemy room layout ${layout.name} must define at least one enemy spawn point`);
     }
-    if (layout.type === "chest" && !chestSpawnPoint ||
+    if (["chest", "lockedChest"].includes(layout.type) && !chestSpawnPoint ||
         layout.type === "special" && specialSpawnPoints.length !== 1 ||
         layout.type === "miniboss" && !minibossSpawnPoint) {
         throw new RangeError(`Room layout ${layout.name} must define its centered room object`);

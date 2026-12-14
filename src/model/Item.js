@@ -32,6 +32,10 @@ class Weapon extends Item {
         super(name, itemType, description);
         this.damage = damage;
     }
+
+    getDamage() {
+        return this.damage;
+    }
 }
 
 class Melee extends Weapon {
@@ -51,34 +55,14 @@ class Armor extends Item {
         super(name, Armor, description);
         this.defense = defense;
     }
+
+    getDefense() {
+        return this.defense;
+    }
 }
 
 class Perk extends Item {
     constructor(name, description) {
         super(name, Perk, description);
-    }
-}
-
-class Potion extends Item {
-    constructor(name, itemType, description, increase, count) {
-        super(name, itemType, description);
-        this.increase = increase;
-        this.count = count;
-    }
-}
-
-class HealPotion extends Potion {
-    constructor(name, description, increase, count) {
-        super(name, HealPotion, description, increase, count);
-    }
-
-    add(n) {
-       this.count += n; 
-    }
-}
-
-class ManaPotion extends Potion {
-    constructor(name, description, increase, count) {
-        super(name, ManaPotion, description, increase, count);
     }
 }

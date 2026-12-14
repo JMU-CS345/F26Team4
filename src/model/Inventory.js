@@ -4,8 +4,6 @@ inventory.set(Armor, new Armor("Iron Armor", "Protects", 10));
 inventory.set(Melee, null);
 inventory.set(Magic, null);
 inventory.set(Perk, [null, null, null]);
-inventory.set(HealPotion, new HealPotion("Health Potion", "Replenishes Health", 10, 0));
-inventory.set(ManaPotion, new ManaPotion("Mana Potion", "Replenishes Mana", 5, 0));
 
 function addItem(item) {
     let type = item.itemType;
@@ -26,11 +24,10 @@ function addItem(item) {
             slot[1] = slot[2];
             slot[2] = item;
         }
-    } else if (type == HealPotion || type == ManaPotion) {
-        slot.add(item.getCount());
     } else {
         slot.drop();
         inventory.set(type, item);
     }
 
+    player.updateStats();
 }

@@ -38,7 +38,7 @@ class PlayerController {
     this.attackDuration = 320;
   }
 
-  update(level, enemies = []) {
+  update(level, enemies = [], movementLocked = false) {
     if (this.specialRoomChoice) {
       this.isMoving = false;
       GAME_INTERACT_REQUESTED = false;
@@ -72,6 +72,12 @@ class PlayerController {
 
     if (this.isAttacking) {
       this.isMoving = false;
+      return;
+    }
+
+    if (movementLocked) {
+      this.isMoving = false;
+      GAME_INTERACT_REQUESTED = false;
       return;
     }
 
@@ -128,6 +134,7 @@ class PlayerController {
     const previousY = this.player.ypos;
     this.player.move(dx, dy, level);
     this.isMoving = this.player.xpos !== previousX || this.player.ypos !== previousY;
+    this.collectDrops(level);
     this.nearbyInteractable = level.getNearbyInteractable(
       this.player.xpos,
       this.player.ypos,
@@ -147,6 +154,18 @@ class PlayerController {
         this.player.radius,
         this.player
       );
+    }
+  }
+
+  collectDrops(level) {
+    for (const object of level.walls) {
+      const drop = object.drop;
+      if (!drop) continue;
+      const pickupRadius = this.player.radius + drop.width / 2;
+      if (drop.collidesWithCircle(this.player.xpos, this.player.ypos, pickupRadius)) {
+        drop.pickup(this.player);
+        object.drop = null;
+      }
     }
   }
 
