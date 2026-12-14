@@ -178,10 +178,11 @@ function setup() {
     generateSeedDungeonButton.hide();
     seedEntryInput.hide();
 
-    deathButton = createButton("Main Menu");
-    deathButton.position((width / 2) + 75 * uiScale, height * 0.55);
-    deathButton.size(150 * uiScale, 75 * uiScale);
-    deathButton.style("background-color", color(92, 176, 255));
+    deathButton = createButton("Main Menu").parent(gameContainer);
+    deathButton.position(width / 2 - 90 * uiScale, height * 0.83);
+    deathButton.size(180 * uiScale, 50 * uiScale);
+    deathButton.style("background-color", color(178, 42, 48));
+    deathButton.style("color", color(255, 240, 232));
     deathButton.style("font-family", '"Press Start 2P", monospace');
     deathButton.style("text-align", "center");
     deathButton.style('border-radius', '0');
@@ -193,7 +194,7 @@ function setup() {
     });
     deathButton.hide();
 
-    victoryButton = createButton("Main Menu");
+    victoryButton = createButton("Main Menu").parent(gameContainer);
     victoryButton.position(width / 2 - 90 * uiScale, height * 0.82);
     victoryButton.size(180 * uiScale, 50 * uiScale);
     victoryButton.style("background-color", color(255, 226, 130));
@@ -245,8 +246,8 @@ function layoutGameUI() {
     newButton.position(width / 2 - newButton.width / 2 - width / 5, height / 2 + 50 * uiScale);
     loadButton.size(width / 6, height / 10);
     loadButton.position(width / 2 - loadButton.width / 2 + width / 5, height / 2 + 50 * uiScale);
-    deathButton.position((width / 2) + 75 * uiScale, height * 0.55);
-    deathButton.size(150 * uiScale, 75 * uiScale);
+    deathButton.position(width / 2 - 90 * uiScale, height * 0.83);
+    deathButton.size(180 * uiScale, 50 * uiScale);
     if (victoryButton) {
         victoryButton.position(width / 2 - 90 * uiScale, height * 0.82);
         victoryButton.size(180 * uiScale, 50 * uiScale);
