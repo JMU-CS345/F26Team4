@@ -66,7 +66,7 @@ const BARREL_DROP_TABLE = Object.freeze([
     { type: "gold", chance: 0.15 },
     { type: "healthPotion", chance: 0.05 },
     { type: "manaPotion", chance: 0.05 },
-    { type: "key", chance: 0.03 }
+    { type: "key", chance: 0.03 },
     { type: "key", chance: 0.05 },
     { type: "item", chance: 1.0 }, //test item chance
 ]);
