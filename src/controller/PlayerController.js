@@ -88,29 +88,28 @@ class PlayerController {
     if (keyIsDown(68) || keyIsDown(RIGHT_ARROW)) dx += 1; // D / right
     if (keyIsDown(87) || keyIsDown(UP_ARROW)) dy -= 1; // W / up
     if (keyIsDown(83) || keyIsDown(DOWN_ARROW)) dy += 1; // S / down
+  
+    const isMoving = dx !== 0 || dy !== 0;
 
-    // if (keyIsDown(83) || keyIsDown(DOWN_ARROW)) this.player.health -=1; //to test health and mana bar uncomment these.
-    // if (keyIsDown(83) || keyIsDown(DOWN_ARROW)) this.player.mana -=1;
-
-    const held = (key, p5Code) => GAME_MOVEMENT_KEYS.has(key) || keyIsDown(p5Code);
-    if (held("a", 65) || held("arrowleft", LEFT_ARROW)) dx -= 1;
-    if (held("d", 68) || held("arrowright", RIGHT_ARROW)) dx += 1;
-    if (held("w", 87) || held("arrowup", UP_ARROW)) dy -= 1;
-    if (held("s", 83) || held("arrowdown", DOWN_ARROW)) dy += 1;
-
-    // Cardinal movement only: holding two directions moves along one axis.
-    if (dx !== 0 && dy !== 0) {
-      dx = 0;
+    // footstep sound — paced, not every frame
+    if (isMoving) {
+      stepTimer += deltaTime;
+      if (stepTimer >= 350) {
+        window.sfxStep.play();
+        stepTimer = 0;
+      }
+    } else {
+      stepTimer = 0;
     }
 
-    if (dx !== 0 || dy !== 0) {
+    // facing
+    if (isMoving) {
       if (Math.abs(dx) > Math.abs(dy)) {
         this.facing = dx < 0 ? "left" : "right";
       } else {
         this.facing = dy < 0 ? "up" : "down";
       }
     }
-
     // Enemies can follow the player into narrow tunnels. Keep them from
     // blocking the only route between rooms; walls still stop the player.
     const previousX = this.player.xpos;

@@ -176,7 +176,10 @@ class Barrel extends WorldObject {
         if (this.broken) {
             return;
         }
-
+     
+        window.sfxBarrel.rate(0.5);
+        window.sfxBarrel.output.gain.value = 0.2;
+        window.sfxBarrel.play();
         this.broken = true;
         this.collidable = false;
         this.spriteX = this.brokenAppearance.spriteX;
@@ -252,6 +255,8 @@ class Chest extends WorldObject {
         if (this.opened) {
             return;
         }
+        window.sfxChest.rate(0.8);
+        window.sfxChest.play();
         this.opened = true;
         this.interactable = false;
         this.spriteX = this.locked ? 48 : 16;
@@ -312,6 +317,8 @@ class Fountain extends WorldObject {
             return false;
         }
         this.used = true;
+        window.sfxShrine.rate(1.3);
+        window.sfxShrine.play();
         this.interactable = false;
         return true;
     }
@@ -354,7 +361,8 @@ class Altar extends WorldObject {
         if (!(entity instanceof Player) || this.used) {
             return false;
         }
-
+        window.sfxShrine.rate(0.6)
+        window.sfxShrine.play();
         const damagePercent = 0.2 + Math.random() * 0.15;
         const damage = Math.round(entity.maxHealth * damagePercent);
         const goldReward = Math.round(25 + (damagePercent * 50));

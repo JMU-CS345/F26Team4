@@ -113,7 +113,7 @@ function getGameSize() {
 function windowResized() {
   const gameSize = getGameSize();
   resizeCanvas(gameSize.width, gameSize.height);
-    drawingContext.imageSmoothingEnabled = false;
+  drawingContext.imageSmoothingEnabled = false;
   if (typeof layoutGameUI === "function") {
     layoutGameUI();
   }
@@ -126,11 +126,22 @@ function preload() {
   usedFountainTileset = loadImage("assets/Speciel_Room/used_fountain.png");
   altarTileset = loadImage("assets/Speciel_Room/alter.png");
   usedAltarTileset = loadImage("assets/Speciel_Room/used_alter.png");
+
   mageSpriteSheets = {
     fire: loadMageSpriteSet("Fire_Mage_Sheets"),
     ice: loadMageSpriteSet("Ice_Mage_Sheets"),
     mind: loadMageSpriteSet("Mind_Mage_Sheets")
   };
+  window.sfxBarrel = loadSound('assets/Sound_Files/woodHit.ogg');
+  window.sfxChest = loadSound('assets/Sound_Files/chestOpen.mp3');
+  window.sfxStep = loadSound('assets/Sound_Files/footStep.wav');
+  window.sfxShrine = loadSound('assets/Sound_Files/shrineUse.wav');
+  window.sfxPotion = loadSound('assets/Sound_Files/potionDrink.wav');
+
+  //sfxBarrel = loadSound('assets/Sound_Files/woodHit.ogg');
+  //console.log("after loadSound:", sfxBarrel);
+  //sfxChest = loadSound('assets/Sound_Files/chestOpen.mp3');
+  //sfxStep = loadSound('assets/Sound_Files/footStep.wav');
 }
 
 function loadMageSpriteSet(folder) {
@@ -1173,6 +1184,7 @@ function useCombatPotion(type) {
 
     player.health = Math.min(player.maxHealth, player.health + 10);
     player.healthPotion -= 1;
+    window.sfxPotion.play();
     return true;
   }
 
@@ -1182,6 +1194,7 @@ function useCombatPotion(type) {
     }
 
     player.mana = Math.min(player.maxMana, player.mana + 5);
+    window.sfxPotion.play();
     player.manaPotion -= 1;
     return true;
   }
