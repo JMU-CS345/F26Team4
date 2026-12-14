@@ -1,7 +1,14 @@
 class EnemyView {
+  constructor(spriteSheets = {}, shadowSheet = null) {
+    this.spriteSheets = spriteSheets;
+    this.shadowSheet = shadowSheet;
+    this.previousPositions = new WeakMap();
+  }
+
   draw(enemy, isSelectedTarget = false) {
     if (!enemy.isAlive) return;
 
+    this.updateFacingDirection(enemy);
     push();
     noStroke();
 
@@ -11,7 +18,10 @@ class EnemyView {
       drawingContext.shadowBlur = 18;
     }
 
-    if (enemy.enemyClass === "bat") {
+    const spriteSheet = this.spriteSheets[enemy.enemyClass];
+    if (spriteSheet) {
+      this.drawAnimatedSprite(enemy, spriteSheet);
+    } else if (enemy.enemyClass === "bat") {
       this.drawBat(enemy);
     } else if (enemy.enemyClass === "goblin") {
       this.drawGoblin(enemy);
@@ -31,7 +41,120 @@ class EnemyView {
       this.drawMeleeAttackEffect(enemy);
     }
   
-    this.drawHealthBar(enemy);
+    this.drawAggroAlert(enemy);
+    pop();
+  }
+
+  drawShadow(enemy) {
+    if (!enemy.isAlive || !this.shadowSheet) return;
+
+    let shadowWidth = 100;
+    let shadowHeight = 52;
+    if (enemy.enemyClass === "bat") {
+      shadowWidth = 64;
+      shadowHeight = 34;
+    } else if (enemy.enemyClass === "goblin") {
+      shadowWidth = 88;
+      shadowHeight = 46;
+    }
+
+    push();
+    imageMode(CENTER);
+    tint(0, 0, 0, 240);
+    // Layering boosts contrast because the source sprite has low alpha.
+    for (let pass = 0; pass < 3; pass += 1) {
+      image(
+        this.shadowSheet,
+        enemy.xpos,
+        enemy.ypos + 7.5,
+        shadowWidth,
+        shadowHeight
+      );
+    }
+    pop();
+  }
+
+  updateFacingDirection(enemy) {
+    const previousPosition = this.previousPositions.get(enemy);
+    if (typeof enemy.facingFlipX !== "boolean") {
+      this.initializeFacingDirection(enemy);
+    }
+
+    if (enemy.facingTarget) {
+      this.faceToward(enemy, enemy.facingTarget.xpos);
+    } else if (previousPosition) {
+      const dx = enemy.xpos - previousPosition.x;
+      this.setFacingDirection(enemy, dx);
+    }
+
+    this.previousPositions.set(enemy, {
+      x: enemy.xpos,
+      y: enemy.ypos
+    });
+  }
+
+  faceToward(enemy, targetX) {
+    const dx = targetX - enemy.xpos;
+    if (Math.abs(dx) <= 0.01) {
+      enemy.facingFlipX = false;
+      return;
+    }
+    this.setFacingDirection(enemy, dx);
+  }
+
+  initializeFacingDirection(enemy) {
+    enemy.facingFlipX = Math.random() < 0.5;
+  }
+
+  setFacingDirection(enemy, dx) {
+    if (Math.abs(dx) <= 0.01) return;
+    enemy.facingFlipX = dx > 0;
+  }
+
+  drawAnimatedSprite(enemy, spriteSheet) {
+    const frameSize = 16;
+    const frame = Math.floor(millis() / 150) % 4;
+    const minimumSize = enemy.enemyClass === "bat" ? 32 : 40;
+    const displaySize = Math.max(minimumSize, enemy.radius * 2);
+
+    push();
+    translate(enemy.xpos, enemy.ypos);
+    scale(enemy.facingFlipX ? -1 : 1, 1);
+    imageMode(CENTER);
+    image(
+      spriteSheet,
+      0,
+      0,
+      displaySize,
+      displaySize,
+      frame * frameSize,
+      0,
+      frameSize,
+      frameSize
+    );
+    pop();
+  }
+
+  drawAggroAlert(enemy) {
+    if (!Number.isFinite(enemy.aggroAlertStartedAt)) return;
+
+    const elapsed = millis() - enemy.aggroAlertStartedAt;
+    if (
+      elapsed < 0 ||
+      elapsed >= 1000 ||
+      Math.floor(elapsed / 125) % 2 === 1
+    ) {
+      return;
+    }
+
+    push();
+    textAlign(CENTER, CENTER);
+    textStyle(BOLD);
+    textSize(24);
+    stroke(55, 20, 20);
+    strokeWeight(4);
+    fill(255, 225, 85);
+    text("!", enemy.xpos, enemy.ypos - enemy.radius - 35);
     pop();
   }
 
@@ -70,10 +193,6 @@ class EnemyView {
   drawGoblin(enemy) {
     const x = enemy.xpos;
     const y = enemy.ypos;
-
-    // Shadow
-    fill(20, 20, 20, 100);
-    ellipse(x, y + 13, 30, 9);
 
     // Feet
     fill(65, 43, 30);
@@ -133,10 +252,6 @@ class EnemyView {
     const x = enemy.xpos;
     const y = enemy.ypos;
 
-    // Shadow
-    fill(20, 20, 20, 100);
-    ellipse(x, y + 13, 30, 8);
-
     // Bow behind the skeleton
     push();
     noFill();
@@ -183,43 +298,9 @@ class EnemyView {
     triangle(x - 2, y - 6, x + 2, y - 6, x, y - 3);
   }
 
-  drawArrow(arrow) {
-    const speed = Math.hypot(arrow.vx, arrow.vy);
-    if (speed === 0) return;
-
-    const directionX = arrow.vx / speed;
-    const directionY = arrow.vy / speed;
-    const perpendicularX = -directionY;
-    const perpendicularY = directionX;
-
-    const tailX = arrow.x - directionX * 10;
-    const tailY = arrow.y - directionY * 10;
-    const tipX = arrow.x + directionX * 13;
-    const tipY = arrow.y + directionY * 13;
-    const baseX = arrow.x + directionX * 5;
-    const baseY = arrow.y + directionY * 5;
-
-    push();
-
-    stroke(90, 55, 25);
-    strokeWeight(3);
-    line(tailX, tailY, baseX, baseY);
-
-    fill(220, 220, 200);
-    noStroke();
-    triangle(
-      tipX,
-      tipY,
-      baseX + perpendicularX * 4,
-      baseY + perpendicularY * 4,
-      baseX - perpendicularX * 4,
-      baseY - perpendicularY * 4
-    );
-
-    pop();
-  }
-
   drawHealthBar(enemy) {
+    if (!enemy.isAlive) return;
+
     const barWidth = 36;
     const barHeight = 5;
     const healthRatio = enemy.maxHealth > 0
@@ -228,11 +309,22 @@ class EnemyView {
     const barX = enemy.xpos - barWidth / 2;
     const barY = enemy.ypos - enemy.radius - 13;
 
-    fill(50);
+    push();
+    rectMode(CORNER);
+    stroke(15, 12, 20);
+    strokeWeight(1);
+    fill(20, 16, 24);
     rect(barX, barY, barWidth, barHeight);
 
+    noStroke();
     fill(40, 220, 70);
-    rect(barX, barY, barWidth * healthRatio, barHeight);
+    rect(
+      barX + 1,
+      barY + 1,
+      (barWidth - 2) * healthRatio,
+      barHeight - 2
+    );
+    pop();
   }
 
   drawBurningEffect(enemy) {

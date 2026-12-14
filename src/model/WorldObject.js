@@ -58,9 +58,37 @@ class Wall extends WorldObject {
 }
 
 const DROPPED_ITEM_SIZE = 32;
+const DROPPED_ITEM_SOURCE_SIZE = 16;
 const GOLD_DROPPED_ITEM_SIZE = 48;
 const GOLD_DROP_MIN = 5;
 const GOLD_DROP_MAX = 10;
+
+let worldDrops = [];
+
+function spawnWorldDrop(drop) {
+    worldDrops.push(drop);
+    if (typeof level !== "undefined" && level) {
+        level.walls.push(drop);
+    }
+    return drop;
+}
+
+function removeWorldDrop(drop) {
+    const dropIndex = worldDrops.indexOf(drop);
+    if (dropIndex >= 0) {
+        worldDrops.splice(dropIndex, 1);
+    }
+    if (typeof level !== "undefined" && level) {
+        const wallIndex = level.walls.indexOf(drop);
+        if (wallIndex >= 0) {
+            level.walls.splice(wallIndex, 1);
+        }
+    }
+}
+
+function resetWorldDrops() {
+    worldDrops.length = 0;
+}
 
 const BARREL_DROP_TABLE = Object.freeze([
     { type: "gold", chance: 0.15 },
@@ -99,6 +127,52 @@ function rollBarrelDrop() {
     return null;
 }
 
+const ENEMY_GOLD_DROP_MIN = 5;
+const ENEMY_GOLD_DROP_MAX = 10;
+
+function isBatEnemy(enemyOrClass) {
+    const enemyClass = typeof enemyOrClass === "string"
+        ? enemyOrClass
+        : enemyOrClass?.enemyClass;
+    return enemyClass === "bat";
+}
+
+function rollEnemyDrop(enemyOrClass) {
+    const isBat = isBatEnemy(enemyOrClass);
+    const thresholds = isBat
+        ? [0.05, 0.10, 0.15]
+        : [0.10, 0.20, 0.30];
+    const roll = Math.random();
+    if (roll < thresholds[0]) {
+        return { type: "healthPotion", goldAmount: 0 };
+    }
+    if (roll < thresholds[1]) {
+        return { type: "manaPotion", goldAmount: 0 };
+    }
+    if (roll < thresholds[2]) {
+        return { type: "key", goldAmount: 0 };
+    }
+    let goldAmount = ENEMY_GOLD_DROP_MIN + Math.floor(
+        Math.random() * (ENEMY_GOLD_DROP_MAX - ENEMY_GOLD_DROP_MIN + 1)
+    );
+    if (isBat) {
+        goldAmount = Math.max(1, Math.round(goldAmount * 0.5));
+    }
+    return { type: "gold", goldAmount };
+}
+
+function spawnEnemyDrop(enemy) {
+    if (!enemy) return null;
+    const drop = rollEnemyDrop(enemy);
+    if (!drop) return null;
+    return spawnWorldDrop(new DroppedItem(
+        drop.type,
+        enemy.xpos,
+        enemy.ypos,
+        drop.goldAmount
+    ));
+}
+
 class DroppedItem extends WorldObject {
     constructor(type, centerX, centerY, goldAmount = 0, item = null, ePickup = false) {
         const sprite = DROPPED_ITEM_SPRITES[type];
@@ -116,12 +190,22 @@ class DroppedItem extends WorldObject {
             interactable: ePickup
         });
         this.type = type;
-        this.spriteX = sprite.spriteXs[Math.floor(Math.random() * sprite.spriteXs.length)];
-        this.spriteY = sprite.spriteY;
+        if (item && item.sprite) {
+            this.spriteSheet = item.spriteSheet || "dungeon";
+            this.spriteX = item.sprite.x;
+            this.spriteY = item.sprite.y;
+            this.sourceSize = item.spriteSize || DROPPED_ITEM_SOURCE_SIZE;
+        } else {
+            this.spriteSheet = "dungeon";
+            this.spriteX = sprite.spriteXs[Math.floor(Math.random() * sprite.spriteXs.length)];
+            this.spriteY = sprite.spriteY;
+            this.sourceSize = DROPPED_ITEM_SOURCE_SIZE;
+        }
         this.bobbing = sprite.bobbing;
         this.goldAmount = goldAmount;
         this.bobPhase = Math.random() * Math.PI * 2;
         this.item = item;
+        this.interactionRange = 12;
     }
 
     pickup(player) {
@@ -134,16 +218,47 @@ class DroppedItem extends WorldObject {
         } else if (this.type === "manaPotion") {
             player.manaPotion = (player.manaPotion || 0) + 1;
         } else if (this.type === "item") {
-            addItem(this.item);
+            addItem(this.item, player, {
+                x: this.xpos + this.width / 2,
+                y: this.ypos + this.height / 2
+            });
         }
         return true;
     }
 
+    getBobOffset() {
+        return this.bobbing
+            ? Math.sin((typeof millis === "function" ? millis() : 0) / 250 + this.bobPhase) * 2.5
+            : 0;
+    }
+
     getInteractionPromptPosition() {
         return {
-            x: this.spriteXpos + this.spriteSize / 2,
-            y: this.spriteYpos - 10
+            x: this.xpos + this.width / 2,
+            y: this.ypos - 10 + this.getBobOffset()
         };
+    }
+
+    onInteract(entity) {
+        if (!(entity instanceof Player) || !this.item) {
+            return false;
+        }
+        if (this.item instanceof Scroll) {
+            return false;
+        }
+        if (this.item instanceof Weapon) {
+            equipWeapon(this.item, entity, {
+                x: this.xpos + this.width / 2,
+                y: this.ypos + this.height / 2
+            });
+        } else {
+            addItem(this.item, entity, {
+                x: this.xpos + this.width / 2,
+                y: this.ypos + this.height / 2
+            });
+        }
+        removeWorldDrop(this);
+        return true;
     }
 }
 
@@ -232,13 +347,13 @@ class Chest extends WorldObject {
                 }
                 entity.keys -= 1;
             }
-            this.chestOpen();
+            this.chestOpen(entity);
             return true;
         }
         return false;
     }
 
-    chestOpen() {
+    chestOpen(player = null) {
         if (this.opened) {
             return;
         }
@@ -247,12 +362,54 @@ class Chest extends WorldObject {
         this.opened = true;
         this.interactable = false;
         this.spriteX = this.locked ? 48 : 16;
+        this.spawnLoot(player);
+    }
+
+    spawnLoot() {
+        const item = rollWeaponLoot();
+        const centerX = this.spriteXpos + this.spriteSize / 2;
+        const centerY = this.spriteYpos + this.spriteSize / 2;
+        return spawnWorldDrop(
+            new DroppedItem("item", centerX, centerY, 0, item, true)
+        );
     }
 }
 
 class LockedChest extends Chest {
     constructor(centerX, centerY, spriteSize) {
         super(centerX, centerY, spriteSize, true);
+    }
+
+    spawnLoot(player) {
+        const centerX = this.spriteXpos + this.spriteSize / 2;
+        const centerY = this.spriteYpos + this.spriteSize / 2;
+        const drops = [
+            spawnWorldDrop(new DroppedItem(
+                "item",
+                centerX - 24,
+                centerY - 6,
+                0,
+                rollWeaponLoot(),
+                true
+            ))
+        ];
+
+        const moves = rollScrollMoves(
+            player?.learnedMoves || [],
+            player?.mageClass || null,
+            3
+        );
+        if (moves.length > 0) {
+            drops.push(spawnWorldDrop(new DroppedItem(
+                "item",
+                centerX + 24,
+                centerY + 10,
+                0,
+                new Scroll(moves),
+                true
+            )));
+        }
+        return drops;
     }
 }
 
@@ -296,10 +453,7 @@ class Fountain extends WorldObject {
         if (resource === "health") {
             entity.heal(Math.ceil(entity.maxHealth / 3));
         } else if (resource === "mana" && Number.isFinite(entity.mana)) {
-            entity.mana = Math.min(
-                entity.maxMana,
-                entity.mana + Math.ceil(entity.maxMana / 2)
-            );
+            entity.restoreMana(Math.ceil(entity.maxMana / 2));
         } else {
             return false;
         }
@@ -385,6 +539,8 @@ const SHOP_WALL_FACINGS = Object.freeze({
 
 const SHOP_POTION_PRICE = 20;
 const SHOP_KEY_PRICE = 30;
+const SHOP_SCROLL_PRICE = 30;
+const SHOP_SCROLL_STOCK = 1;
 const SHOP_ITEM_PRICE = 50;
 const SHOP_POTION_STOCK = 3;
 const SHOP_KEY_STOCK = 1;
@@ -473,16 +629,24 @@ class Shop extends WorldObject {
                 stock: SHOP_KEY_STOCK,
                 remaining: SHOP_KEY_STOCK
             },
-            ...Array.from({ length: SHOP_ITEM_SLOTS }, (_, index) => ({
-                id: `item-${index + 1}`,
+            {
+                id: "scroll",
+                label: "Scroll of Knowledge",
+                price: SHOP_SCROLL_PRICE,
+                stock: SHOP_SCROLL_STOCK,
+                remaining: SHOP_SCROLL_STOCK
+            },
+            ...Array.from({ length: SHOP_ITEM_SLOTS - 1 }, (_, index) => ({
+                id: `item-${index + 2}`,
                 // Real shop items do not exist yet, so the slots stay placeholders.
-                label: `Placeholder Item ${index + 1}`,
+                label: `Placeholder Item ${index + 2}`,
                 price: SHOP_ITEM_PRICE,
                 stock: SHOP_ITEM_STOCK,
                 remaining: SHOP_ITEM_STOCK
             }))
         ];
         this.notice = "";
+        this.receivedScroll = null;
         this.noticeUntil = 0;
         this.facing = facing;
         this.wallSide = wallSide;
@@ -534,6 +698,15 @@ class Shop extends WorldObject {
             player.manaPotion = (player.manaPotion || 0) + 1;
         } else if (offer.id === "key") {
             player.keys = (player.keys || 0) + 1;
+        } else if (offer.id === "scroll") {
+            const moves = rollScrollMoves(
+                player?.learnedMoves || [],
+                player?.mageClass || null,
+                3
+            );
+            if (moves.length > 0) {
+                this.receivedScroll = new Scroll(moves);
+            }
         }
         // Placeholder item slots intentionally grant nothing yet.
     }

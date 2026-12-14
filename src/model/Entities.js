@@ -18,7 +18,7 @@ const MAGE_CLASS_STATS = Object.freeze({
         maxHealth: 100,
         mana: 100,
         maxMana: 100,
-        attackPower: 100,
+        attackPower: 15,
         spellPower: 15
     }),
     [MageClass.ICEMAGE]: Object.freeze({
@@ -26,7 +26,7 @@ const MAGE_CLASS_STATS = Object.freeze({
         maxHealth: 120,
         mana: 150,
         maxMana: 150,
-        attackPower: 80,
+        attackPower: 15,
         spellPower: 10
     }),
     [MageClass.MINDMAGE]: Object.freeze({
@@ -34,30 +34,28 @@ const MAGE_CLASS_STATS = Object.freeze({
         maxHealth: 90,
         mana: 120,
         maxMana: 120,
-        attackPower: 70,
-        spellPower: 18
+        attackPower: 5,
+        spellPower: 20
     })
 });
 
 const ENEMY_STATS = Object.freeze({
     [EnemiesClass.GOBLIN]: Object.freeze({
         name: "Goblin",
-        health: 50,
+        health: 150,
         attackPower: 8,
         spellPower: 0
     }),
     [EnemiesClass.SKELETON]: Object.freeze({
-    name: "Skeleton",
-    health: 75,
-    attackPower: 3,
-    spellPower: 0,
-    attackType: "ranged",
-    attackRange: 240
+        name: "Skeleton",
+        health: 175,
+        attackPower: 6,
+        spellPower: 0
     }),
     [EnemiesClass.EVILMAGE]: Object.freeze({
         name: "Evil Mage",
         health: 80,
-        attackPower: 8,
+        attackPower: 5,
         spellPower: 18
     }),
     [EnemiesClass.GHOST]: Object.freeze({
@@ -68,11 +66,46 @@ const ENEMY_STATS = Object.freeze({
     }),
     [EnemiesClass.BAT]: Object.freeze({
         name: "Bat",
-        health: 12,
-        attackPower: 2,
+        health: 50,
+        attackPower: 5,
         spellPower: 0
     })
 });
+
+const STARTER_SPELL_IDS = Object.freeze({
+    [MageClass.FIREMAGE]: "fire-blast",
+    [MageClass.ICEMAGE]: "ice-beam",
+    [MageClass.MINDMAGE]: "magic-missile"
+});
+
+function isStarterCombatMove(move) {
+    if (!move) return false;
+    return move.id === "strike" ||
+        move.id === "basic-attack" ||
+        move.id === "basic-spell" ||
+        Object.values(STARTER_SPELL_IDS).includes(move.id);
+}
+
+function createStarterSpell(mageClass) {
+    const moveId = STARTER_SPELL_IDS[mageClass];
+    const move = typeof SCROLL_MOVE_POOL !== "undefined"
+        ? SCROLL_MOVE_POOL.find((candidate) => candidate.id === moveId)
+        : null;
+    if (!move) {
+        throw new RangeError(`Missing starting spell for mage class: ${mageClass}`);
+    }
+    return { ...move };
+}
+
+function createStarterAttack() {
+    const move = typeof SCROLL_MOVE_POOL !== "undefined"
+        ? SCROLL_MOVE_POOL.find((candidate) => candidate.id === "strike")
+        : null;
+    if (!move) {
+        throw new RangeError("Missing starting attack");
+    }
+    return { ...move };
+}
 
 class Entity {
     constructor({
@@ -87,9 +120,7 @@ class Entity {
         ypos = 0,
         radius = 15,
         speed = 3,
-        critChance = 20,
-        attackType = "melee",
-        attackRange,
+        critChance = 10,
         defense = 0
     }) {
         this.name = name;
@@ -108,8 +139,6 @@ class Entity {
         this.spellPower = spellPower;
         this.magicPower = magicPower;
         this.critChance = critChance;
-        this.attackType = attackType;
-        this.attackRange = attackRange;
         this.defense = defense;
     }
 
@@ -136,18 +165,13 @@ class Entity {
     }
 
     updateStats() {
-        let slot = inventory.get(Melee);
-        if (slot != null) {
-            this.meleePower = slot.getDamage();
-        }
-        slot = inventory.get(Magic);
-        if (slot != null) {
-            this.magicPower = slot.getDamage();
-        }
-        slot = inventory.get(Armor);
-        if (slot != null) {
-            this.defense = slot.getDefense;
-        }
+        const melee = inventory.get(Melee);
+        const magic = inventory.get(Magic);
+        const armor = inventory.get(Armor);
+
+        this.meleePower = melee ? melee.getDamage() : 0;
+        this.magicPower = magic ? magic.getDamage() : 0;
+        this.defense = armor ? armor.getDefense() : 0;
     }
 }
 
@@ -167,6 +191,63 @@ class Player extends Entity {
         this.manaPotion = 0;
         this.mageClass = mageClass;
         this.frostWard = false;
+        this.iceShield = false;
+        this.focusCrit = false;
+        this.combatPowerBoost = 0;
+        this.counterStance = false;
+        this.chargedAttack = null;
+        this.lastCombatMoveId = null;
+        this.perfectedStrikeStreak = 0;
+        this.learnedMoves = [
+            createStarterSpell(mageClass),
+            createStarterAttack()
+        ];
+    }
+
+    learnCombatMove(move) {
+        if (!move || !move.id) return false;
+        if (this.learnedMoves.some((knownMove) => knownMove.id === move.id)) {
+            return true;
+        }
+        const categoryMoves = this.learnedMoves.filter(
+            (knownMove) => knownMove.category === move.category
+        );
+        if (categoryMoves.length >= 3) {
+            const moveToReplace = categoryMoves.find(
+                (knownMove) => !isStarterCombatMove(knownMove)
+            ) || categoryMoves[0];
+            const index = this.learnedMoves.indexOf(moveToReplace);
+            this.learnedMoves[index] = { ...move };
+            return true;
+        }
+        this.learnedMoves.push({ ...move });
+        return true;
+    }
+
+    heal(amount) {
+        const adjusted = this.mageClass === MageClass.ICEMAGE
+            ? amount * 1.25
+            : amount;
+        return super.heal(adjusted);
+    }
+
+    restoreMana(amount) {
+        if (!Number.isFinite(this.mana)) return 0;
+        const adjusted = this.mageClass === MageClass.ICEMAGE
+            ? amount * 1.25
+            : amount;
+        const previousMana = this.mana;
+        this.mana = Math.min(this.maxMana, this.mana + adjusted);
+        return this.mana - previousMana;
+    }
+
+    getCritChance(move = null) {
+        let chance = this.critChance;
+        if (this.mageClass === MageClass.MINDMAGE) chance += 20;
+        if (move?.critChanceMultiplier) {
+            chance *= move.critChanceMultiplier;
+        }
+        return Math.min(100, chance);
     }
 
     takeDamage(amount) {
@@ -195,5 +276,32 @@ class Enemy extends Entity {
 
         super({ ...stats, xpos, ypos });
         this.enemyClass = enemyClass;
+        this.skipMoves = 0;
+        this.skipNextTurn = false;
+        this.burnTurns = 0;
+        this.burnDamage = 0;
+        this.igniteTurns = 0;
+        this.freezeTurns = 0;
+        this.frostbiteActive = false;
+        this.brandActive = false;
+        this.brandDamage = 0;
+        this.brandIgnites = false;
+        this.markActive = false;
+        this.markDamage = 0;
+        this.coldFrontTurns = 0;
+        this.psychicTurns = 0;
+        this.dropsSpawned = false;
+    }
+
+    takeDamage(amount) {
+        const wasAlive = this.isAlive;
+        const result = super.takeDamage(amount);
+        if (wasAlive && !this.isAlive && !this.dropsSpawned) {
+            this.dropsSpawned = true;
+            if (typeof spawnEnemyDrop === "function") {
+                spawnEnemyDrop(this);
+            }
+        }
+        return result;
     }
 }

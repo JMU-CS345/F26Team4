@@ -185,9 +185,6 @@ function tryCreateDungeon(seed, roomTypes, templatesByType, random) {
         const optionalBarrelCount = DungeonRooms.asciiLayouts[layout.name]
             .join("")
             .split("b").length - 1;
-        const optionalEnemyCount = DungeonRooms.asciiLayouts[layout.name]
-            .join("")
-            .split("e").length - 1;
         const optionalWallCount = DungeonRooms.asciiLayouts[layout.name]
             .join("")
             .split("o").length - 1;
@@ -195,10 +192,13 @@ function tryCreateDungeon(seed, roomTypes, templatesByType, random) {
             { length: optionalBarrelCount },
             () => random() < 1 / 3
         );
-        const enemySpawnRolls = Array.from(
-            { length: optionalEnemyCount },
-            () => random() < 1 / 3
-        );
+        const enemyMarkerCount = DungeonRooms.asciiLayouts[layout.name]
+            .join("")
+            .split("e").length - 1;
+        // Keep later seeded rolls stable now that e markers always spawn.
+        for (let enemyIndex = 0; enemyIndex < enemyMarkerCount; enemyIndex += 1) {
+            random();
+        }
         const wallSpawnRolls = Array.from(
             { length: optionalWallCount },
             () => random() < 1 / 3
@@ -215,7 +215,6 @@ function tryCreateDungeon(seed, roomTypes, templatesByType, random) {
                 gridY: 0,
                 tunnelSides: [startTunnelSide],
                 barrelSpawnRolls,
-                enemySpawnRolls,
                 wallSpawnRolls
             });
             rooms.push(startRoom);
@@ -233,7 +232,6 @@ function tryCreateDungeon(seed, roomTypes, templatesByType, random) {
             tunnelSides: roomSides,
             flip,
             barrelSpawnRolls,
-            enemySpawnRolls,
             wallSpawnRolls
         });
         const placements = [];
@@ -428,7 +426,6 @@ function tryCreateDungeon(seed, roomTypes, templatesByType, random) {
             tunnelSides: roomSides,
             rotation: candidateRoom.rotation,
             barrelSpawnRolls: candidateRoom.barrelSpawnRolls,
-            enemySpawnRolls: candidateRoom.enemySpawnRolls,
             wallSpawnRolls: candidateRoom.wallSpawnRolls
         });
         rooms.push(placedRoom);
@@ -453,7 +450,6 @@ function tryCreateDungeon(seed, roomTypes, templatesByType, random) {
             rotation: room.rotation,
             tunnelSides: [...connectedSides.get(room.id)],
             barrelSpawnRolls: room.barrelSpawnRolls,
-            enemySpawnRolls: room.enemySpawnRolls,
             wallSpawnRolls: room.wallSpawnRolls
         });
     });
