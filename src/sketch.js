@@ -17,6 +17,11 @@ let usedAltarTileset;
 let mageSpriteSheets = {};
 let gameContainer;
 let combatController;
+//let sfxBarrel;
+//let sfxChest;
+//let sfxStep;
+
+
 
 const GAME_ASPECT_RATIO = 16 / 9;
 
@@ -52,7 +57,7 @@ function getGameSize() {
 function windowResized() {
   const gameSize = getGameSize();
   resizeCanvas(gameSize.width, gameSize.height);
-    drawingContext.imageSmoothingEnabled = false;
+  drawingContext.imageSmoothingEnabled = false;
   if (typeof layoutGameUI === "function") {
     layoutGameUI();
   }
@@ -65,11 +70,20 @@ function preload() {
   usedFountainTileset = loadImage("assets/Speciel_Room/used_fountain.png");
   altarTileset = loadImage("assets/Speciel_Room/alter.png");
   usedAltarTileset = loadImage("assets/Speciel_Room/used_alter.png");
+
   mageSpriteSheets = {
     fire: loadMageSpriteSet("Fire_Mage_Sheets"),
     ice: loadMageSpriteSet("Ice_Mage_Sheets"),
     mind: loadMageSpriteSet("Mind_Mage_Sheets")
   };
+  window.sfxBarrel = loadSound('assets/Sound_Files/woodHit.ogg');
+  window.sfxChest = loadSound('assets/Sound_Files/chestOpen.mp3');
+  window.sfxStep = loadSound('assets/Sound_Files/footStep.wav');
+
+  //sfxBarrel = loadSound('assets/Sound_Files/woodHit.ogg');
+  //console.log("after loadSound:", sfxBarrel);
+  //sfxChest = loadSound('assets/Sound_Files/chestOpen.mp3');
+  //sfxStep = loadSound('assets/Sound_Files/footStep.wav');
 }
 
 function loadMageSpriteSet(folder) {
@@ -531,7 +545,7 @@ function setupDungeon(seed = Date.now(), options = {}) {
   combatActive = false;
   playerTurn = false;
   enemyActionPending = false;
-  
+
   arrows = [];
   enemyTurnHasLaunchedProjectiles = false;
 

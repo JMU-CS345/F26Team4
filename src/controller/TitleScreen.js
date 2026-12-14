@@ -8,8 +8,9 @@ let iceButton;
 let mindButton;
 let mageType;
 let mageSelectError = "";
-let startTime;
+let startTime = 0;
 
+let stepTimer;
 let secs;
 let enemiesKilled = 0;
 let floorsCleared = 0;
@@ -34,6 +35,9 @@ function setup() {
     drawingContext.imageSmoothingEnabled = false;
     fill(0)
 
+    //for sound stuff
+    //masterGain = new p5.Gain();
+    //masterGain.connect();
 
     seedInput = createInput("").parent(gameContainer);
     seedInput.attribute("readonly", "");

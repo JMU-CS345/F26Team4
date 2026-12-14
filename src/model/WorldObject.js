@@ -83,7 +83,38 @@ class Barrel extends WorldObject {
         if (this.broken) {
             return;
         }
+        /*
+        console.log(sfxBarrel);
+        console.log("has setVolume?", typeof sfxBarrel?.setVolume);
+      //  sfxBarrel.rate(0.5);
+        //sfxBarrel.setVolume(0.7);
 
+        if (window.sfxBarrel && typeof window.sfxBarrel.setVolume === 'function') {
+            window.sfxBarrel.rate(0.5);
+            window.sfxBarrel.setVolume(0.7);
+            window.sfxBarrel.play();
+        }
+        else {
+            console.log("sfxBarrelNOTWORK");
+        }
+            
+        if (window.sfxBarrel && typeof window.sfxBarrel.setVolume === 'function') {
+            // Force the audio context to resume (crucial for first-play)
+            if (getAudioContext().state !== 'running') {
+                getAudioContext().resume();
+            }
+
+            window.sfxBarrel.rate(0.5);
+            //window.sfxBarrel.setVolume(0.7);
+            window.sfxBarrel.play();
+            console.log("Play command sent"); // Check if this prints
+        } else {
+            console.log("barrelnotwork", window.sfxBarrel, typeof window.sfxBarrel);
+            console.log("What is this?", window.sfxBarrel instanceof p5.SoundFile);
+        }*/
+        window.sfxBarrel.rate(0.5);
+        window.sfxBarrel.output.gain.value = 0.2;
+        window.sfxBarrel.play();
         this.broken = true;
         this.collidable = false;
         this.spriteX = this.brokenAppearance.spriteX;
@@ -129,6 +160,8 @@ class Chest extends WorldObject {
         if (this.opened) {
             return;
         }
+        window.sfxChest.rate(0.8);
+        window.sfxChest.play();
         this.opened = true;
         this.interactable = false;
         this.spriteX = 16;
