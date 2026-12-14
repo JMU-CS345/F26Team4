@@ -1,6 +1,6 @@
 const GAME_MOVEMENT_KEYS = new Set();
 let GAME_INTERACT_REQUESTED = false;
-let SPECIAL_ROOM_CHOICE_REQUESTED = null;
+let MENU_CHOICE_REQUESTED = null;
 
 if (typeof window !== "undefined") {
   window.addEventListener("keydown", (event) => {
@@ -8,8 +8,9 @@ if (typeof window !== "undefined") {
     if (key === "e" && !event.repeat && gameState === "game") {
       GAME_INTERACT_REQUESTED = true;
     }
-    if (!event.repeat && gameState === "game" && ["1", "2", "3", "escape"].includes(key)) {
-      SPECIAL_ROOM_CHOICE_REQUESTED = key === "escape" ? "cancel" : Number(key);
+    if (!event.repeat && gameState === "game" &&
+      ["1", "2", "3", "4", "5", "6", "escape"].includes(key)) {
+      MENU_CHOICE_REQUESTED = key === "escape" ? "cancel" : Number(key);
     }
     if (["w", "a", "s", "d", "arrowup", "arrowleft", "arrowdown", "arrowright"].includes(key)) {
       GAME_MOVEMENT_KEYS.add(key);
@@ -21,7 +22,7 @@ if (typeof window !== "undefined") {
   window.addEventListener("blur", () => {
     GAME_MOVEMENT_KEYS.clear();
     GAME_INTERACT_REQUESTED = false;
-    SPECIAL_ROOM_CHOICE_REQUESTED = null;
+    MENU_CHOICE_REQUESTED = null;
   });
 }
 
@@ -30,6 +31,7 @@ class PlayerController {
     this.player = player;
     this.nearbyInteractable = null;
     this.specialRoomChoice = null;
+    this.shopMenu = null;
     this.isMoving = false;
     this.facing = "down";
     this.isAttacking = false;
@@ -45,26 +47,39 @@ class PlayerController {
       const specialRoomObject = this.specialRoomChoice;
       const leaveChoice = specialRoomObject instanceof Altar ? 2 : 3;
       let consumed = false;
-      if (specialRoomObject instanceof Fountain && SPECIAL_ROOM_CHOICE_REQUESTED === 1) {
+      if (specialRoomObject instanceof Fountain && MENU_CHOICE_REQUESTED === 1) {
         consumed = specialRoomObject.restore(this.player, "health");
-      } else if (specialRoomObject instanceof Fountain && SPECIAL_ROOM_CHOICE_REQUESTED === 2) {
+      } else if (specialRoomObject instanceof Fountain && MENU_CHOICE_REQUESTED === 2) {
         consumed = specialRoomObject.restore(this.player, "mana");
-      } else if (specialRoomObject instanceof Altar && SPECIAL_ROOM_CHOICE_REQUESTED === 1) {
+      } else if (specialRoomObject instanceof Altar && MENU_CHOICE_REQUESTED === 1) {
         consumed = Boolean(specialRoomObject.sacrifice(this.player));
       }
 
       if (consumed) {
         this.specialRoomChoice = null;
         this.nearbyInteractable = null;
-      } else if (SPECIAL_ROOM_CHOICE_REQUESTED === leaveChoice || SPECIAL_ROOM_CHOICE_REQUESTED === "cancel") {
+      } else if (MENU_CHOICE_REQUESTED === leaveChoice || MENU_CHOICE_REQUESTED === "cancel") {
         this.specialRoomChoice = null;
       }
-      SPECIAL_ROOM_CHOICE_REQUESTED = null;
+      MENU_CHOICE_REQUESTED = null;
       this.nearbyInteractable = this.specialRoomChoice || this.nearbyInteractable;
       return;
     }
 
-    SPECIAL_ROOM_CHOICE_REQUESTED = null;
+    if (this.shopMenu) {
+      this.isMoving = false;
+      const leaving = GAME_INTERACT_REQUESTED || MENU_CHOICE_REQUESTED === "cancel";
+      GAME_INTERACT_REQUESTED = false;
+      if (leaving) {
+        this.shopMenu = null;
+      } else if (Number.isInteger(MENU_CHOICE_REQUESTED)) {
+        this.shopMenu.buy(MENU_CHOICE_REQUESTED - 1, this.player);
+      }
+      MENU_CHOICE_REQUESTED = null;
+      return;
+    }
+
+    MENU_CHOICE_REQUESTED = null;
 
     if (this.isAttacking && millis() >= this.attackEndTime) {
       this.isAttacking = false;
@@ -126,6 +141,8 @@ class PlayerController {
     if (GAME_INTERACT_REQUESTED) {
       if (this.nearbyInteractable instanceof Fountain || this.nearbyInteractable instanceof Altar) {
         this.specialRoomChoice = this.nearbyInteractable;
+      } else if (this.nearbyInteractable instanceof Shop) {
+        this.shopMenu = this.nearbyInteractable;
       } else {
         this.nearbyInteractable?.onInteract?.(this.player);
       }

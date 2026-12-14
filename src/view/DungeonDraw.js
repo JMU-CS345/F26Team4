@@ -115,7 +115,7 @@ class DungeonView {
         this.wallShapeGeometry = null;
     }
 
-    draw(dungeon, geometry, player, playerView, walls, enemies, enemyView, arrows = [], nearbyInteractable = null, specialRoomChoice = null, statChangePopups = []) {
+    draw(dungeon, geometry, player, playerView, walls, enemies, enemyView, arrows = [], nearbyInteractable = null, specialRoomChoice = null, statChangePopups = [], shopMenu = null) {
         if (!dungeon || !Array.isArray(dungeon.rooms) || dungeon.rooms.length < 2 ||
             !Array.isArray(enemies) || !enemyView || !Array.isArray(dungeon.connections) ||
             !geometry || !geometry.positions || !Array.isArray(geometry.tunnels) ||
@@ -225,6 +225,12 @@ class DungeonView {
             "lower"
         );
         this.drawWalls(walls);
+        for (const door of geometry.shopDoors || []) {
+            this.drawDoor(door);
+        }
+        for (const shop of geometry.shops || []) {
+            this.drawShop(shop);
+        }
         for (const barrel of geometry.barrels || []) {
             this.drawBarrel(barrel, "upper");
         }
@@ -277,6 +283,9 @@ class DungeonView {
         pop();
 
         this.drawMinimap(dungeon, geometry, cameraRoom);
+        if (shopMenu) {
+            this.drawShopMenu(shopMenu, player);
+        }
     }
 
     drawMinimap(dungeon, geometry, cameraRoom) {
@@ -378,6 +387,19 @@ class DungeonView {
                 strokeWeight(2);
                 fill(255);
                 text("?", iconX, iconY);
+            } else if (room.type === "shop") {
+                imageMode(CENTER);
+                image(
+                    dungeonTileset,
+                    iconX,
+                    iconY,
+                    roomIconSize,
+                    roomIconSize,
+                    96,
+                    128,
+                    TILE_SIZE,
+                    TILE_SIZE
+                );
             } else if (room.type === "chest" || room.chestSpawnPoint) {
                 imageMode(CENTER);
                 const chestSpriteX = room.type === "lockedChest" ? 32 : 0;
@@ -742,12 +764,13 @@ class DungeonView {
             ? object.getInteractionPromptPosition()
             : { x: object.xpos + object.width / 2, y: object.ypos - 10 };
         push();
-        const isLockedChest = object instanceof LockedChest;
+        const requiresKey = object instanceof LockedChest ||
+            object instanceof LockedDoor;
         const promptWidth = 16;
         const keySize = 28;
         const promptGap = 3;
-        const groupWidth = promptWidth + (isLockedChest ? promptGap + keySize : 0);
-        const promptCenterOffset = isLockedChest ? 2 : 0;
+        const groupWidth = promptWidth + (requiresKey ? promptGap + keySize : 0);
+        const promptCenterOffset = requiresKey ? 2 : 0;
         const promptX = position.x - groupWidth / 2 + promptCenterOffset;
         rectMode(CORNER);
         stroke(255);
@@ -759,7 +782,7 @@ class DungeonView {
         textAlign(CENTER, CENTER);
         textSize(6);
         text("E", promptX + promptWidth / 2, position.y + 0.5);
-        if (isLockedChest) {
+        if (requiresKey) {
             imageMode(CORNER);
             const keyX = promptX + promptWidth + promptGap;
             const keyY = position.y - 14;
@@ -893,6 +916,146 @@ class DungeonView {
             cobweb.sy,
             TILE_SIZE,
             TILE_SIZE
+        );
+        pop();
+    }
+
+    drawShop(shop) {
+        // The keeper normally stands behind the counter, but when the shop
+        // faces away from the camera he is drawn over it instead.
+        if (shop.keeperInFront) {
+            this.drawShopCounter(shop);
+            this.drawShopkeeper(shop);
+        } else {
+            this.drawShopkeeper(shop);
+            this.drawShopCounter(shop);
+        }
+    }
+
+    drawDoor(door) {
+        if (door.opened) {
+            return;
+        }
+        push();
+        imageMode(CORNER);
+        image(
+            dungeonTileset,
+            door.spriteXpos,
+            door.spriteYpos,
+            door.spriteWidth,
+            door.spriteHeight,
+            door.spriteX,
+            door.spriteY,
+            door.sourceWidth,
+            door.sourceHeight
+        );
+        pop();
+    }
+
+    drawShopMenu(shop, player) {
+        const offers = shop.offers;
+        const rowHeight = 26;
+        const padding = 16;
+        const panelWidth = Math.min(540, width - 32);
+        const panelHeight = 44 + offers.length * rowHeight + 48;
+        const panelX = (width - panelWidth) / 2;
+        const panelY = Math.max(12, (height - panelHeight) / 2 - 40);
+        const gold = player.gold || 0;
+        const nameX = panelX + padding + 26;
+
+        push();
+        textFont("Press Start 2P");
+        rectMode(CORNER);
+        stroke(255);
+        strokeWeight(1);
+        fill(17, 23, 34, 242);
+        rect(panelX, panelY, panelWidth, panelHeight, 8);
+
+        noStroke();
+        fill(255);
+        textAlign(LEFT, TOP);
+        textSize(14);
+        text("SHOP", panelX + padding, panelY + padding);
+
+        let rowY = panelY + padding + 28;
+        offers.forEach((offer, index) => {
+            const soldOut = offer.remaining <= 0;
+            const affordable = gold >= offer.price;
+            noStroke();
+            fill(soldOut || !affordable ? 120 : 255);
+            textSize(9);
+            textAlign(LEFT, TOP);
+            text(`${index + 1}`, panelX + padding, rowY);
+            text(offer.label, nameX, rowY);
+            if (soldOut) {
+                stroke(232, 96, 96);
+                strokeWeight(3);
+                line(nameX, rowY + 5, nameX + textWidth(offer.label), rowY + 5);
+                noStroke();
+            }
+            textAlign(RIGHT, TOP);
+            text(`${offer.price}g`, panelX + panelWidth - padding - 60, rowY);
+            if (offer.stock > 1) {
+                text(
+                    `${offer.remaining}/${offer.stock}`,
+                    panelX + panelWidth - padding,
+                    rowY
+                );
+            }
+            rowY += rowHeight;
+        });
+
+        textAlign(LEFT, TOP);
+        textSize(10);
+        fill(255, 226, 130);
+        if (shop.notice && Date.now() < shop.noticeUntil) {
+            text(shop.notice, panelX + padding, rowY + 6);
+        }
+        fill(255);
+        textAlign(CENTER, TOP);
+        text("E To Leave", panelX + panelWidth / 2, rowY + 24);
+        pop();
+    }
+
+    drawShopkeeper(shop) {
+        const frame = Math.floor(millis() / shop.keeperFrameDuration) %
+            shop.keeperFrameCount;
+        push();
+        translate(shop.keeperX, shop.keeperY);
+        scale(shop.keeperFlipX ? -1 : 1, 1);
+        imageMode(CENTER);
+        image(
+            shopkeeperTileset,
+            0,
+            0,
+            shop.keeperSize,
+            shop.keeperSize,
+            frame * shop.keeperFrameSize,
+            shop.keeperRow * shop.keeperFrameSize,
+            shop.keeperFrameSize,
+            shop.keeperFrameSize
+        );
+        pop();
+    }
+
+    drawShopCounter(shop) {
+        push();
+        translate(
+            shop.spriteXpos + shop.spriteWidth / 2,
+            shop.spriteYpos + shop.spriteHeight / 2
+        );
+        scale(shop.spriteFlipX ? -1 : 1, 1);
+        imageMode(CENTER);
+        image(
+            shopTileset,
+            0,
+            0,
+            shop.spriteWidth,
+            shop.spriteHeight,
+            shop.spriteX,
+            shop.spriteY,
+            shop.sourceWidth,
+            shop.sourceHeight
         );
         pop();
     }

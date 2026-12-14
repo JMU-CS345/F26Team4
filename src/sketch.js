@@ -16,6 +16,8 @@ let fountainTileset;
 let usedFountainTileset;
 let altarTileset;
 let usedAltarTileset;
+let shopTileset;
+let shopkeeperTileset;
 let mageSpriteSheets = {};
 let gameContainer;
 let combatController;
@@ -38,6 +40,8 @@ let playerDeathStartedAt = null;
 
 const COMBAT_START_RANGE = 300; // Unused while enemy aggro range is disabled.
 const ENEMY_TURN_DELAY = 200;
+// Travel switch: false lets the player walk through enemy rooms without a fight.
+const COMBAT_ENCOUNTERS_ENABLED = false;
 
 let arrows = [];
 let enemyTurnHasLaunchedProjectiles = false;
@@ -126,6 +130,8 @@ function preload() {
   usedFountainTileset = loadImage("assets/Speciel_Room/used_fountain.png");
   altarTileset = loadImage("assets/Speciel_Room/alter.png");
   usedAltarTileset = loadImage("assets/Speciel_Room/used_alter.png");
+  shopTileset = loadImage("assets/shop.png");
+  shopkeeperTileset = loadImage("assets/shopkeeper.png");
 
   mageSpriteSheets = {
     fire: loadMageSpriteSet("Fire_Mage_Sheets"),
@@ -198,6 +204,30 @@ function createSpecialRoomObjects(dungeonLayout, positions) {
   return objects;
 }
 
+function createShopObjects(dungeonLayout, positions) {
+  return dungeonLayout.rooms
+    .filter((room) => room.type === "shop")
+    .map((room) => new Shop(room, positions[room.id]));
+}
+
+function createShopDoors(dungeonLayout, positions) {
+  return dungeonLayout.rooms
+    .filter((room) => room.type === "shop")
+    .flatMap((room) => {
+      const entranceSide = room.tunnelSides[0];
+      const doorway = room.tunnels.find((tunnel) => tunnel.side === entranceSide);
+      if (!doorway) return [];
+      const position = positions[room.id];
+      return [new LockedDoor(
+        entranceSide,
+        position.x + doorway.x,
+        position.y + doorway.y,
+        doorway.width,
+        doorway.height
+      )];
+    });
+}
+
 function setupDungeon(seed = Date.now(), options = {}) {
   dungeonLayout = DungeonGenorator.generate({
     seed,
@@ -213,6 +243,8 @@ function setupDungeon(seed = Date.now(), options = {}) {
     }
   ]));
   const specialRoomObjects = createSpecialRoomObjects(dungeonLayout, positions);
+  const shops = createShopObjects(dungeonLayout, positions);
+  const shopDoors = createShopDoors(dungeonLayout, positions);
   const tunnels = [];
 
   for (const connection of dungeonLayout.connections) {
@@ -551,6 +583,8 @@ function setupDungeon(seed = Date.now(), options = {}) {
     positions,
     tunnels,
     specialRoomObjects,
+    shops,
+    shopDoors,
     visibleWalls,
     barrels,
     chests,
@@ -563,7 +597,9 @@ function setupDungeon(seed = Date.now(), options = {}) {
     ...worldWalls,
     ...barrels,
     ...chests,
-    ...specialRoomObjects
+    ...specialRoomObjects,
+    ...shops,
+    ...shopDoors
   ]);
 
   const startRoom = dungeonLayout.rooms[0];
@@ -576,6 +612,7 @@ function setupDungeon(seed = Date.now(), options = {}) {
     startPosition.y + startRoom.height / 2
   );
   lastPlayerRoomId = startRoom.id;
+  player.keys = 1;
 
   statChangeSnapshot = null;
   statChangePopups = [];
@@ -714,6 +751,7 @@ function reportEnemyRoomEntry() {
 
   lastDetectedRoomId = roomId;
 
+  if (!COMBAT_ENCOUNTERS_ENABLED) return;
   if (room?.type !== "enemy") return;
 
   const roomEnemies = enemies.filter(
@@ -747,7 +785,7 @@ function handleEnemyRoomEntry(previousX, previousY) {
 
   lastPlayerRoomId = room.id;
   player.combatCameraOffsetY = 0;
-  if (room.type !== "enemy") return;
+  if (room.type !== "enemy" || !COMBAT_ENCOUNTERS_ENABLED) return;
 
   const dx = player.xpos - previousX;
   const dy = player.ypos - previousY;
@@ -765,6 +803,8 @@ function handleEnemyRoomEntry(previousX, previousY) {
 }
 
 function prepareEnemiesAtUpcomingRoomEntrance() {
+  if (!COMBAT_ENCOUNTERS_ENABLED) return;
+
   const currentRoomId = lastPlayerRoomId;
   if (!currentRoomId) return;
 
@@ -897,7 +937,8 @@ function drawDungeon() {
     arrows,
     playerController.nearbyInteractable,
     playerController.specialRoomChoice,
-    statChangePopups
+    statChangePopups,
+    playerController.shopMenu
   );
   drawCombatStatus();
 
