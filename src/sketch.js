@@ -136,6 +136,7 @@ function preload() {
   window.sfxChest = loadSound('assets/Sound_Files/chestOpen.mp3');
   window.sfxStep = loadSound('assets/Sound_Files/footStep.wav');
   window.sfxShrine = loadSound('assets/Sound_Files/shrineUse.wav');
+  window.sfxPotion = loadSound('assets/Sound_Files/potionDrink.wav');
 
   //sfxBarrel = loadSound('assets/Sound_Files/woodHit.ogg');
   //console.log("after loadSound:", sfxBarrel);
@@ -1183,6 +1184,7 @@ function useCombatPotion(type) {
 
     player.health = Math.min(player.maxHealth, player.health + 10);
     player.healthPotion -= 1;
+    window.sfxPotion.play();
     return true;
   }
 
@@ -1192,6 +1194,7 @@ function useCombatPotion(type) {
     }
 
     player.mana = Math.min(player.maxMana, player.mana + 5);
+    window.sfxPotion.play();
     player.manaPotion -= 1;
     return true;
   }
