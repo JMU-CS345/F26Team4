@@ -183,7 +183,7 @@ const ROOM_ASCII_LAYOUTS = Object.freeze({
         "OOOOObbBOOOO",
         "OOOOOBBBOOOO",
         "OO------bOOO",
-        "OE--o--o--bO",
+        "O--Eo--o--bO",
         "OOOOOTTOOOOO"
     ]),
     e4: Object.freeze([

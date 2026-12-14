@@ -36,6 +36,7 @@ let playerMagicProjectile = null;
 let fireBlastAnimation = null;
 let mindSpellAnimation = null;
 let selectedCombatTarget = null;
+let playerDeathStartedAt = null;
 
 const COMBAT_START_RANGE = 300; // Unused while enemy aggro range is disabled.
 const ENEMY_TURN_DELAY = 200;
@@ -116,7 +117,7 @@ function getGameSize() {
 function windowResized() {
   const gameSize = getGameSize();
   resizeCanvas(gameSize.width, gameSize.height);
-    drawingContext.imageSmoothingEnabled = false;
+  drawingContext.imageSmoothingEnabled = false;
   if (typeof layoutGameUI === "function") {
     layoutGameUI();
   }
@@ -131,11 +132,22 @@ function preload() {
   usedAltarTileset = loadImage("assets/Speciel_Room/used_alter.png");
   shopTileset = loadImage("assets/shop.png");
   shopkeeperTileset = loadImage("assets/shopkeeper.png");
+
   mageSpriteSheets = {
     fire: loadMageSpriteSet("Fire_Mage_Sheets"),
     ice: loadMageSpriteSet("Ice_Mage_Sheets"),
     mind: loadMageSpriteSet("Mind_Mage_Sheets")
   };
+  window.sfxBarrel = loadSound('assets/Sound_Files/woodHit.ogg');
+  window.sfxChest = loadSound('assets/Sound_Files/chestOpen.mp3');
+  window.sfxStep = loadSound('assets/Sound_Files/footStep.wav');
+  window.sfxShrine = loadSound('assets/Sound_Files/shrineUse.wav');
+  window.sfxPotion = loadSound('assets/Sound_Files/potionDrink.wav');
+
+  //sfxBarrel = loadSound('assets/Sound_Files/woodHit.ogg');
+  //console.log("after loadSound:", sfxBarrel);
+  //sfxChest = loadSound('assets/Sound_Files/chestOpen.mp3');
+  //sfxStep = loadSound('assets/Sound_Files/footStep.wav');
 }
 
 function loadMageSpriteSet(folder) {
@@ -145,6 +157,7 @@ function loadMageSpriteSet(folder) {
     walk: loadImage(`${basePath}/walk_with_staff.png`),
     attack: loadImage(`${basePath}/cast_spell_with_staff.png`),
     hurt: loadImage(`${basePath}/hurt_with_staff.png`),
+    death: loadImage(`${basePath}/death_with_staff.png`),
     shadow: loadImage(`${basePath}/shadow_static.png`)
   };
 }
@@ -159,7 +172,8 @@ function createPlayerView(mageClass) {
     sheets.walk,
     sheets.attack,
     sheets.shadow,
-    sheets.hurt
+    sheets.hurt,
+    sheets.death
   );
 }
 
@@ -608,6 +622,7 @@ function setupDungeon(seed = Date.now(), options = {}) {
   combatController = new CombatController();
   enemyView = new EnemyView();
   dungeonView = new DungeonView();
+  playerDeathStartedAt = null;
 
   // Roll an enemy type for every spawn point in every enemy room.
   const batOffsets = [
@@ -717,6 +732,7 @@ function setupDungeon(seed = Date.now(), options = {}) {
 
   seedInput.value(String(dungeonLayout.seed));
   seedInput.show();
+  seedInput.hide();
 
 }
 
@@ -813,7 +829,8 @@ function prepareEnemiesAtUpcomingRoomEntrance() {
       ? connection.toSide
       : connection.fromSide;
 
-    if (preparedEnemyRoomIds.has(targetRoomId)) return;
+    const entranceKey = `${targetRoomId}:${index}`;
+    if (preparedEnemyRoomIds.has(entranceKey)) return;
 
     const room = dungeonLayout.rooms.find(
       (candidate) => candidate.id === targetRoomId
@@ -885,7 +902,7 @@ function prepareEnemiesAtUpcomingRoomEntrance() {
       }
     }
 
-    preparedEnemyRoomIds.add(targetRoomId);
+    preparedEnemyRoomIds.add(entranceKey);
     return;
   }
 }
@@ -895,7 +912,7 @@ function drawDungeon() {
   const previousPlayerX = player.xpos;
   const previousPlayerY = player.ypos;
 
-  playerController.update(level, enemies, combatActive);
+  playerController.update(level, enemies, combatActive || gameState === "dying");
   prepareEnemiesAtUpcomingRoomEntrance();
   handleEnemyRoomEntry(previousPlayerX, previousPlayerY);
 
@@ -925,7 +942,7 @@ function drawDungeon() {
   );
   drawCombatStatus();
 
-  push();
+  /*push();
   noStroke();
   fill(17, 23, 34, 220);
   rect(8, 8, 205, 32, 6);
@@ -934,7 +951,12 @@ function drawDungeon() {
   textSize(16);
   text("Seed:", 16, 24);
   pop();
-  OptionsButton.show()
+  */
+  if (inventoryToggle) {
+    OptionsButton.hide();
+  } else {
+    OptionsButton.show();
+  }
 
   const barWidth = Math.min(400, width - 50);
   const healthBarX = 25;
@@ -1203,6 +1225,7 @@ function useCombatPotion(type) {
 
     player.health = Math.min(player.maxHealth, player.health + 10);
     player.healthPotion -= 1;
+    window.sfxPotion.play();
     return true;
   }
 
@@ -1212,6 +1235,7 @@ function useCombatPotion(type) {
     }
 
     player.mana = Math.min(player.maxMana, player.mana + 5);
+    window.sfxPotion.play();
     player.manaPotion -= 1;
     return true;
   }
@@ -1675,7 +1699,7 @@ function keyPressed(event) {
   }
 
   if (pressedKey === "r") {
-    if (Math.random() < 0.5) {
+    if (Math.random() < 0.75) {
       combatActive = false;
       playerTurn = false;
       enemyActionPending = false;
