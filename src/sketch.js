@@ -79,6 +79,7 @@ function preload() {
   window.sfxBarrel = loadSound('assets/Sound_Files/woodHit.ogg');
   window.sfxChest = loadSound('assets/Sound_Files/chestOpen.mp3');
   window.sfxStep = loadSound('assets/Sound_Files/footStep.wav');
+  window.sfxShrine = loadSound('assets/Sound_Files/shrineUse.wav');
 
   //sfxBarrel = loadSound('assets/Sound_Files/woodHit.ogg');
   //console.log("after loadSound:", sfxBarrel);

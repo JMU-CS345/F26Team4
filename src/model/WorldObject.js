@@ -216,6 +216,8 @@ class Fountain extends WorldObject {
             return false;
         }
         this.used = true;
+        window.sfxShrine.rate(1.3);
+        window.sfxShrine.play();
         this.interactable = false;
         return true;
     }
@@ -258,7 +260,8 @@ class Altar extends WorldObject {
         if (!(entity instanceof Player) || this.used) {
             return false;
         }
-
+        window.sfxShrine.rate(0.6)
+        window.sfxShrine.play();
         const damagePercent = 0.2 + Math.random() * 0.15;
         const damage = Math.round(entity.maxHealth * damagePercent);
         const goldReward = Math.round(25 + (damagePercent * 50));
