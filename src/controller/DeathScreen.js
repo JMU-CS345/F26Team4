@@ -13,8 +13,7 @@ function drawDeathScreen() {
     inventoryOpen.hide();
     if (save) save.hide();
 
-
-
+    
 }
 
 function captureTime() {

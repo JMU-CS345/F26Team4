@@ -1,16 +1,40 @@
 class PlayerView {
-  constructor(idleSheet, walkSheet, attackSheet, shadowSheet, hurtSheet) {
+  constructor(idleSheet, walkSheet, attackSheet, shadowSheet, hurtSheet, deathSheet) {
     this.idleSheet = idleSheet;
     this.walkSheet = walkSheet;
     this.attackSheet = attackSheet;
     this.shadowSheet = shadowSheet;
     this.hurtSheet = hurtSheet;
+    this.deathSheet = deathSheet;
     this.frameWidth = 32;
     this.frameHeight = 32;
     this.frameCount = 4;
     this.spriteSize = 88;
     this.shadowWidth = 100;
     this.shadowHeight = 52;
+  }
+
+    drawDeath(x, y, startedAt) {
+    const frameDuration = 180;
+    const frame = Math.min(
+      2,
+      Math.floor((millis() - startedAt) / frameDuration)
+    );
+
+    push();
+    imageMode(CENTER);
+    image(
+      this.deathSheet,
+      x,
+      y,
+      this.spriteSize,
+      this.spriteSize,
+      frame * this.frameWidth,
+      0,
+      this.frameWidth,
+      this.frameHeight
+    );
+    pop();
   }
 
   drawShadow(player) {
@@ -42,39 +66,51 @@ class PlayerView {
       up: 2
     };
 
-    const isHurt = player.hurtStartTime !== undefined &&
+        const isDead =
+      player.health <= 0 &&
+      playerDeathStartedAt !== null;
+
+    const isHurt = !isDead &&
+      player.hurtStartTime !== undefined &&
       millis() - player.hurtStartTime < 360;
 
-    const sheet = isHurt
-      ? this.hurtSheet
-      : isAttacking
-        ? this.attackSheet
-        : isMoving
-          ? this.walkSheet
-          : this.idleSheet;
+    const sheet = isDead
+      ? this.deathSheet
+      : isHurt
+        ? this.hurtSheet
+        : isAttacking
+          ? this.attackSheet
+          : isMoving
+            ? this.walkSheet
+            : this.idleSheet;
 
-    const frameDuration = isHurt
-      ? 90
-      : isAttacking
-        ? 80
-        : isMoving
-          ? 120
-          : 320;
+    const frameDuration = isDead
+      ? 180
+      : isHurt
+        ? 90
+        : isAttacking
+          ? 80
+          : isMoving
+            ? 120
+            : 320;
 
-    const animationTime = isHurt
-      ? millis() - player.hurtStartTime
-      : isAttacking
-        ? millis() - attackStartTime
-        : millis();
+    const animationTime = isDead
+      ? millis() - playerDeathStartedAt
+      : isHurt
+        ? millis() - player.hurtStartTime
+        : isAttacking
+          ? millis() - attackStartTime
+          : millis();
 
     const elapsedFrames = Math.floor(animationTime / frameDuration);
 
-    // Hurt uses only the left column. Other animations keep cycling normally.
-    const frame = isHurt
-      ? 0
-      : isAttacking
-        ? Math.min(this.frameCount - 1, elapsedFrames)
-        : elapsedFrames % this.frameCount;
+    const frame = isDead
+      ? Math.min(2, elapsedFrames)
+      : isHurt
+        ? 0
+        : isAttacking
+          ? Math.min(this.frameCount - 1, elapsedFrames)
+          : elapsedFrames % this.frameCount;
 
     const row = rowByFacing[facing] ?? rowByFacing.down;
     const flipX = facing === "left";

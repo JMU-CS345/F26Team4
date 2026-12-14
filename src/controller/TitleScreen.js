@@ -259,9 +259,18 @@ function draw() {
             drawDungeon();
             if (player.health <= 0) {
                 secs = captureTime();
-                gameState = "dead";
+                playerDeathStartedAt = millis();
+                gameState = "dying";
             } else if (inventoryToggle) {
                 drawInventory();
+            }
+        } else if (gameState === "dying") {
+            drawDungeon();
+            if (
+                playerDeathStartedAt !== null &&
+                millis() - playerDeathStartedAt >= 540
+            ) {
+                gameState = "dead";
             }
         } else if (gameState === "stats") {
             drawOptionsMenu();
