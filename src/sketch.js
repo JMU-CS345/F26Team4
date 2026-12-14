@@ -21,6 +21,7 @@ let usedAltarTileset;
 let shopTileset;
 let shopkeeperTileset;
 let weaponsTileset;
+let armorTileset;
 let scrollTileset;
 let enemySpriteSheets = {};
 let mageSpriteSheets = {};
@@ -53,10 +54,37 @@ const COMBAT_HISTORY_LIMIT = 8;
 const ENEMY_AGGRO_RANGE = 100;
 const ENEMY_TURN_DELAY = 200;
 const IGNITE_TURNS = 2;
+const ICE_SHIELD_SELF_DAMAGE = 4;
 
 let statChangeSnapshot = null;
 let statChangePopups = [];
 const STAT_CHANGE_POPUP_DURATION = 1200;
+
+let victoryPending = false;
+let victoryStats = null;
+let visitedRoomIds = new Set();
+let gameStats = {
+  enemiesDefeated: 0,
+  damageDealt: 0,
+  damageTaken: 0,
+  turnsTaken: 0,
+  potionsUsed: 0
+};
+
+function resetRunStats() {
+  victoryPending = false;
+  victoryStats = null;
+  visitedRoomIds = new Set();
+  gameStats = {
+    enemiesDefeated: 0,
+    damageDealt: 0,
+    damageTaken: 0,
+    turnsTaken: 0,
+    potionsUsed: 0
+  };
+  enemiesKilled = 0;
+  floorsCleared = 0;
+}
 
 const SPECIAL_ROOM_SPAWNERS = Object.freeze({
   fountain: (centerX, centerY, size) => new Fountain(centerX, centerY, size),
@@ -86,11 +114,16 @@ function resetPlayerCombatBuffs() {
   player.chargedAttack = null;
   player.lastCombatMoveId = null;
   player.perfectedStrikeStreak = 0;
+  player.scorchplateTriggered = false;
+  player.delayedSpell = null;
 }
 
 function startPlayerTurn() {
   playerTurn = true;
   combatTurnCount += 1;
+  if (gameStats) {
+    gameStats.turnsTaken += 1;
+  }
   if (player) {
     player.counterStance = false;
   }
@@ -120,7 +153,7 @@ function executeChargedAttack() {
     addCombatHistory("Charge Strike fizzles.");
     return;
   }
-  const damage = combatMoveDamage(move);
+  const damage = combatMoveDamage(move, target);
   const result = resolveEnemyDamage(target, damage, { move });
   addCombatHistory(
     `Charge Strike: ${target.name} takes ${result.dealt} damage` +
@@ -129,7 +162,12 @@ function executeChargedAttack() {
   if (!target.isAlive) {
     addCombatHistory(`${target.name} is defeated.`);
   } else {
-    triggerBrandIfActive(target);
+    applyWeaponOnHitEffects(target, move);
+    if (!target.isAlive) {
+      addCombatHistory(`${target.name} is defeated.`);
+    } else {
+      triggerBrandIfActive(target);
+    }
   }
   lastPlayerActionDealtDamage = result.dealt > 0;
 }
@@ -167,17 +205,28 @@ function resolveEnemyDamage(enemy, rawDamage, options = {}) {
   if (!enemy || !enemy.isAlive || rawDamage <= 0) {
     return { dealt: 0, crit: false };
   }
-  const { move = null, canCrit = true } = options;
+  const { move = null, canCrit = true, sourceType = null } = options;
   let finalDamage = rawDamage * getEnemyDamageTakenMultiplier(enemy);
   const crit = canCrit && shouldPlayerCrit(move);
   if (crit) finalDamage *= 2;
   finalDamage = Math.max(1, Math.round(finalDamage));
   const previousHealth = enemy.health;
-  enemy.takeDamage(finalDamage);
-  return {
-    dealt: Math.round(previousHealth - enemy.health),
-    crit
-  };
+  const resolvedSource = sourceType ||
+    (move?.category === "attack"
+      ? "attack"
+      : move?.category === "spell"
+        ? "spell"
+        : "effect");
+  enemy.takeDamage(finalDamage, {
+    move,
+    sourceType: resolvedSource,
+    byPlayer: Boolean(move)
+  });
+  const dealt = Math.round(previousHealth - enemy.health);
+  if (dealt > 0 && gameStats) {
+    gameStats.damageDealt += dealt;
+  }
+  return { dealt, crit };
 }
 
 function countEnemyDebuffs(enemy) {
@@ -191,9 +240,159 @@ function countEnemyDebuffs(enemy) {
     enemy.markActive,
     enemy.coldFrontTurns > 0,
     enemy.psychicTurns > 0,
+    enemy.poisonTurns > 0,
     enemy.skipMoves > 0,
     enemy.skipNextTurn
   ].filter(Boolean).length;
+}
+
+function applyPoison(enemy, damage = 10, turns = 3) {
+  if (!enemy || !enemy.isAlive) return false;
+  enemy.poisonTurns = Math.max(enemy.poisonTurns || 0, turns);
+  enemy.poisonDamage = Math.max(enemy.poisonDamage || 0, damage);
+  addCombatHistory(`${enemy.name} is poisoned.`);
+  return true;
+}
+
+function handleEnemyDefeated(enemy, context = {}) {
+  if (!player || !enemy) return;
+  if (gameStats) {
+    gameStats.enemiesDefeated += 1;
+  }
+  enemiesKilled += 1;
+  if (enemy.enemyClass === EnemiesClass.DRAGON) {
+    victoryPending = true;
+  }
+  const magic = inventory.get(Magic);
+  const melee = inventory.get(Melee);
+
+  if (magic?.spellKillsBonus) {
+    const cap = magic.spellKillsBonusCap || 10;
+    const kills = Math.min(cap, (magic.kills || 0) + 1);
+    if (kills !== magic.kills) {
+      magic.kills = kills;
+      player.updateStats();
+      addCombatHistory(`${magic.getName()} gains +1 spell power (${kills}/${cap}).`);
+    }
+  }
+
+  if (
+    context.byPlayer &&
+    context.sourceType === "spell" &&
+    magic?.spellKillHeal
+  ) {
+    const previousHealth = player.health;
+    player.heal(magic.spellKillHeal);
+    const healed = Math.round(player.health - previousHealth);
+    if (healed > 0) {
+      addCombatHistory(`${magic.getName()} heals you for ${healed} HP.`);
+    }
+  }
+
+  if (
+    context.byPlayer &&
+    context.sourceType === "attack" &&
+    melee?.attackKillHeal
+  ) {
+    const previousHealth = player.health;
+    player.heal(melee.attackKillHeal);
+    const healed = Math.round(player.health - previousHealth);
+    if (healed > 0) {
+      addCombatHistory(`${melee.getName()} heals you for ${healed} HP.`);
+    }
+  }
+}
+
+function applyWeaponOnHitEffects(target, move) {
+  if (!target?.isAlive || move?.category !== "attack") return;
+  const melee = inventory.get(Melee);
+  if (!melee) return;
+
+  if (
+    melee.igniteChanceOnAttack &&
+    Math.random() < melee.igniteChanceOnAttack
+  ) {
+    applyIgnite(target);
+    addCombatHistory(`${melee.getName()} ignites ${target.name}.`);
+  }
+  if (!target.isAlive) return;
+
+  if (
+    melee.poisonChanceOnAttack &&
+    Math.random() < melee.poisonChanceOnAttack
+  ) {
+    applyPoison(
+      target,
+      melee.poisonDamage || 10,
+      melee.poisonTurns || 3
+    );
+    addCombatHistory(`${melee.getName()} poisons ${target.name}.`);
+  }
+  if (!target.isAlive) return;
+
+  if (
+    melee.freezeChanceOnAttack &&
+    Math.random() < melee.freezeChanceOnAttack
+  ) {
+    freezeEnemy(target);
+    addCombatHistory(`${melee.getName()} freezes ${target.name}.`);
+  }
+}
+
+function handleArmorOnHitEffects(attacker, sourceType) {
+  if (!player || !attacker?.isAlive) return;
+  const armor = inventory.get(Armor);
+  if (!armor) return;
+
+  if (armor.reflectDamageOnHit) {
+    const result = resolveEnemyDamage(attacker, armor.reflectDamageOnHit, {
+      canCrit: false
+    });
+    addCombatHistory(
+      `Thornmail deals ${result.dealt} damage to ${attacker.name}.`
+    );
+    if (!attacker.isAlive) {
+      addCombatHistory(`${attacker.name} is defeated.`);
+      return;
+    }
+  }
+
+  if (!attacker.isAlive) return;
+
+  if (
+    armor.freezeAttackerChance &&
+    Math.random() < armor.freezeAttackerChance
+  ) {
+    freezeEnemy(attacker);
+    addCombatHistory(`${armor.getName()} freezes ${attacker.name}.`);
+  }
+
+  if (!attacker.isAlive) return;
+
+  if (
+    armor.scorchplate &&
+    sourceType === "attack" &&
+    !player.scorchplateTriggered
+  ) {
+    player.scorchplateTriggered = true;
+    applyIgnite(attacker);
+    addCombatHistory(`${armor.getName()} ignites ${attacker.name}.`);
+  }
+
+  if (!attacker.isAlive) return;
+
+  if (
+    armor.poisonAttackerChance &&
+    sourceType === "attack" &&
+    Math.random() < armor.poisonAttackerChance
+  ) {
+    applyPoison(
+      attacker,
+      armor.poisonDamage || 10,
+      armor.poisonTurns || 3
+    );
+    addCombatHistory(`${armor.getName()} poisons ${attacker.name}.`);
+  }
 }
 
 function restorePlayerMana(amount, label = "") {
@@ -358,11 +557,13 @@ function preload() {
   shopTileset = loadImage("assets/shop.png");
   shopkeeperTileset = loadImage("assets/shopkeeper.png");
   weaponsTileset = loadImage("assets/weapons.png");
+  armorTileset = loadImage("assets/armor_black_outline.png");
   scrollTileset = loadImage("assets/Scroll.png");
   enemySpriteSheets = {
     bat: loadImage("assets/Enemies/Bat.png"),
     goblin: loadImage("assets/Enemies/Goblin.png"),
-    skeleton: loadImage("assets/Enemies/Skeleton.png")
+    skeleton: loadImage("assets/Enemies/Skeleton.png"),
+    dragon: loadImage("assets/Enemies/Dragon.png")
   };
 
   mageSpriteSheets = {
@@ -462,6 +663,7 @@ function createShopDoors(dungeonLayout, positions) {
 
 function setupDungeon(seed = Date.now(), options = {}) {
   resetWorldDrops();
+  resetRunStats();
   dungeonLayout = DungeonGenorator.generate({
     seed,
     ...options,
@@ -799,18 +1001,33 @@ function setupDungeon(seed = Date.now(), options = {}) {
       );
     });
   });
+  let chestIndex = 0;
+  const chestCategories = shuffleChestLootCategories();
   const chests = dungeonLayout.rooms.flatMap((room) => {
     if (!room.chestSpawnPoint) {
       return [];
     }
     const position = positions[room.id];
     const size = DungeonRooms.gridCellSize;
-    const ChestType = room.type === "lockedChest" ? LockedChest : Chest;
-    return [new ChestType(
-      position.x + room.width / 2,
-      position.y + room.height / 2,
-      size
-    )];
+    const category = chestCategories[
+      chestIndex % chestCategories.length
+    ];
+    chestIndex += 1;
+    const chest = room.type === "lockedChest"
+      ? new LockedChest(
+        position.x + room.width / 2,
+        position.y + room.height / 2,
+        size,
+        category
+      )
+      : new Chest(
+        position.x + room.width / 2,
+        position.y + room.height / 2,
+        size,
+        false,
+        category
+      );
+    return [chest];
   });
   dungeonGeometry = {
     positions,
@@ -846,6 +1063,7 @@ function setupDungeon(seed = Date.now(), options = {}) {
     startPosition.y + startRoom.height / 2
   );
   lastPlayerRoomId = startRoom.id;
+  if (visitedRoomIds) visitedRoomIds.add(startRoom.id);
   player.keys = 1;
 
   statChangeSnapshot = null;
@@ -862,9 +1080,27 @@ function setupDungeon(seed = Date.now(), options = {}) {
   enemies = [];
 
   for (const room of dungeonLayout.rooms) {
-    if (room.type !== "enemy") continue;
-
     const roomPosition = dungeonGeometry.positions[room.id];
+
+    if (room.type === "miniboss" && room.minibossSpawnPoint) {
+      const spawnX = roomPosition.x + room.minibossSpawnPoint.x;
+      const spawnY = roomPosition.y + room.minibossSpawnPoint.y;
+      const dragon = new Enemy(EnemiesClass.DRAGON, spawnX, spawnY);
+      dragon.radius = 28;
+      dragon.roomId = room.id;
+      dragon.spawnX = spawnX;
+      dragon.spawnY = spawnY;
+      dragon.speed = 0.5;
+      dragon.aggroGroupId = `${room.id}:miniboss`;
+      dragon.aggroX = spawnX;
+      dragon.aggroY = spawnY;
+      dragon.isMiniboss = true;
+      dragon.nextAttackType = "physical";
+      enemies.push(dragon);
+      continue;
+    }
+
+    if (room.type !== "enemy") continue;
 
     for (const point of room.enemySpawnPoints) {
       const spawnX = roomPosition.x + point.x;
@@ -1070,6 +1306,38 @@ function moveEnemyTowardFormationTarget(enemy, target, groupMembers) {
   );
 }
 
+function triggerVictory() {
+  if (!player) return;
+  const elapsedSeconds = typeof millis === "function" && Number.isFinite(startTime)
+    ? Math.max(0, Math.floor((millis() - startTime) / 1000))
+    : 0;
+  victoryStats = {
+    timeSeconds: elapsedSeconds,
+    enemiesDefeated: gameStats?.enemiesDefeated ?? enemiesKilled ?? 0,
+    damageDealt: Math.round(gameStats?.damageDealt || 0),
+    damageTaken: Math.round(gameStats?.damageTaken || 0),
+    turnsTaken: gameStats?.turnsTaken || 0,
+    potionsUsed: gameStats?.potionsUsed || 0,
+    roomsExplored: visitedRoomIds ? visitedRoomIds.size : 0,
+    gold: player.gold || 0,
+    mageClass: player.mageClass || ""
+  };
+  victoryPending = false;
+  gameState = "victory";
+  combatActive = false;
+  playerTurn = false;
+  pendingCombatAction = null;
+  enemyActionPending = false;
+  enemyTurnQueue = [];
+  activeEnemyTurn = null;
+  enemyApproach = null;
+  if (typeof save !== "undefined" && save) save.hide();
+  if (typeof exitButton !== "undefined" && exitButton) exitButton.hide();
+  if (typeof victoryButton !== "undefined" && victoryButton) {
+    victoryButton.show();
+  }
+}
+
 function handleEnemyRoomEntry(previousX, previousY) {
   const room = dungeonLayout.rooms.find((candidate) => {
     const position = dungeonGeometry.positions[candidate.id];
@@ -1084,8 +1352,9 @@ function handleEnemyRoomEntry(previousX, previousY) {
   if (!room || room.id === lastPlayerRoomId) return;
 
   lastPlayerRoomId = room.id;
+  if (visitedRoomIds) visitedRoomIds.add(room.id);
   player.combatCameraOffsetY = 0;
-  if (room.type !== "enemy") return;
+  if (room.type !== "enemy" && room.type !== "miniboss") return;
 
   const dx = player.xpos - previousX;
   const dy = player.ypos - previousY;
@@ -1266,9 +1535,17 @@ function combatSpellManaCost(move) {
     cost = player.mageClass === MageClass.MINDMAGE ? 18 : 20;
   }
   if (player.mageClass === MageClass.MINDMAGE && isMindSpellMove(move)) {
-    return Math.ceil(cost * 0.75);
+    cost *= 0.75;
   }
-  return cost;
+  const armor = inventory.get(Armor);
+  if (armor?.manaCostMultiplier) {
+    cost *= armor.manaCostMultiplier;
+  }
+  const magic = inventory.get(Magic);
+  if (magic?.spellCostMultiplier) {
+    cost *= magic.spellCostMultiplier;
+  }
+  return Math.max(0, Math.ceil(cost));
 }
 
 function canUseCombatAction(slot) {
@@ -1385,6 +1662,8 @@ function drawCombatMenu() {
     if (enemy.frostbiteActive) effects.push("Frostbite");
     if (enemy.brandActive) effects.push("Branded");
     if (enemy.markActive) effects.push("Marked");
+    if (enemy.poisonTurns > 0) effects.push(`Poison ${enemy.poisonTurns}`);
+    if (enemy.restTurns > 0) effects.push(`Resting ${enemy.restTurns}`);
     if (enemy.coldFrontTurns > 0) effects.push(`Weakened ${enemy.coldFrontTurns}`);
     if (enemy.psychicTurns > 0) effects.push(`Psychic ${enemy.psychicTurns}`);
     if (enemy.skipMoves > 0) {
@@ -1594,37 +1873,69 @@ function combatMoveBaseDamage(move) {
   return 0;
 }
 
-function combatMoveDamage(move) {
+function combatMoveDamage(move, target = null) {
   if (!move) return 0;
   let damage = 0;
+  const magic = inventory.get(Magic);
+  const armor = inventory.get(Armor);
+  const melee = inventory.get(Melee);
 
   if (move.category === "attack") {
     damage = combatMoveBaseDamage(move);
     if (damage > 0) {
-      damage += player.attackPower + player.meleePower;
+      damage += typeof player.getAttackPower === "function"
+        ? player.getAttackPower()
+        : player.attackPower + player.meleePower;
       if (
         move.id === "perfected-strike" &&
         player.lastCombatMoveId === "perfected-strike"
       ) {
         damage += (player.perfectedStrikeStreak || 0) * 25;
       }
+      if (
+        melee?.frozenTargetBonusDamage &&
+        target?.freezeTurns > 0
+      ) {
+        damage += melee.frozenTargetBonusDamage;
+      }
     }
   } else if (move.category === "spell") {
+    const spellPower = typeof player.getSpellPower === "function"
+      ? player.getSpellPower()
+      : player.spellPower + player.magicPower;
+    const spellType = move.mageClass ||
+      (move.id === "basic-spell" ? player.mageClass : null);
+
     if (move.id === "basic-spell") {
       if (player.mageClass === MageClass.FIREMAGE) {
-        damage = player.spellPower + player.magicPower;
+        damage = spellPower;
       } else if (player.mageClass === MageClass.ICEMAGE) {
         damage = 0;
       } else {
-        damage = Math.ceil((player.spellPower + player.magicPower) / 2);
+        damage = Math.ceil(spellPower / 2);
       }
     } else {
       damage = combatMoveBaseDamage(move);
       if (damage > 0) {
-        damage += player.spellPower + player.magicPower;
+        damage += spellPower;
         if (move.manaCostPercent) {
           damage += Math.ceil(player.mana * move.manaCostPercent);
         }
+      }
+    }
+
+    if (damage > 0) {
+      if (magic?.bonusDamageByType?.[spellType]) {
+        damage += magic.bonusDamageByType[spellType];
+      }
+      if (armor?.bonusDamageByType?.[spellType]) {
+        damage += armor.bonusDamageByType[spellType];
+      }
+      if (magic?.heavyWandBonus) {
+        damage += magic.heavyWandBonus;
+      }
+      if (magic?.spellDamageMultiplier) {
+        damage *= magic.spellDamageMultiplier;
       }
     }
   }
@@ -1949,6 +2260,23 @@ function updateEnemyApproach() {
   startPlayerTurn();
 }
 
+function executeDelayedSpell() {
+  const delayed = player?.delayedSpell;
+  if (!delayed) return false;
+  player.delayedSpell = null;
+
+  const { target, move, baseDamage } = delayed;
+  if (!target || !target.isAlive) {
+    addCombatHistory(`${move.name} fizzles.`);
+    return false;
+  }
+
+  const wasIgnited = (target.igniteTurns || 0) > 0;
+  addCombatHistory(`${move.name} resolves after the enemy turn.`);
+  resolveCombatSpellImpact(target, move, { baseDamage, wasIgnited });
+  return true;
+}
+
 function finishEnemyTurn() {
   enemyActionPending = false;
   enemyTurnQueue = [];
@@ -1960,6 +2288,16 @@ function finishEnemyTurn() {
     playerTurn = false;
     pendingCombatAction = null;
     return;
+  }
+
+  if (player.delayedSpell) {
+    executeDelayedSpell();
+    if (player.health <= 0) {
+      addCombatHistory("You were defeated.");
+      playerTurn = false;
+      pendingCombatAction = null;
+      return;
+    }
   }
 
   activeCombatEnemies = getCombatTargets();
@@ -1988,8 +2326,11 @@ function usePotion(type) {
     }
 
     const previousHealth = player.health;
-    player.heal(player.maxHealth * 0.2);
+    const armor = inventory.get(Armor);
+    const potionMultiplier = armor?.potionEffectMultiplier || 1;
+    player.heal(player.maxHealth * 0.2 * potionMultiplier);
     player.healthPotion -= 1;
+    if (gameStats) gameStats.potionsUsed += 1;
     window.sfxPotion.play();
     if (combatActive) {
       addCombatHistory(
@@ -2005,13 +2346,19 @@ function usePotion(type) {
     }
 
     const previousMana = player.mana;
+    const armor = inventory.get(Armor);
+    const potionMultiplier = armor?.potionEffectMultiplier || 1;
     if (typeof player.restoreMana === "function") {
-      player.restoreMana(player.maxMana / 2);
+      player.restoreMana(player.maxMana / 2 * potionMultiplier);
     } else {
-      player.mana = Math.min(player.maxMana, player.mana + player.maxMana / 2);
+      player.mana = Math.min(
+        player.maxMana,
+        player.mana + player.maxMana / 2 * potionMultiplier
+      );
     }
     window.sfxPotion.play();
     player.manaPotion -= 1;
+    if (gameStats) gameStats.potionsUsed += 1;
     if (combatActive) {
       addCombatHistory(
         `Mana potion restores ${Math.round(player.mana - previousMana)} MP.`
@@ -2023,76 +2370,14 @@ function usePotion(type) {
   return false;
 }
 
-function castCombatSpell(
-  target = getSelectedCombatTarget(),
-  move = pendingCombatAction
-) {
-  if (!move || move.category !== "spell") return false;
-  const requiresTarget = move.requiresTarget !== false;
-  if (requiresTarget && !target) return false;
-
-  const manaCost = combatSpellManaCost(move);
-  if (player.mana < manaCost) return false;
-
+function resolveCombatSpellImpact(target, move, options = {}) {
+  const baseDamage = options.baseDamage ?? combatMoveDamage(move, target);
+  const wasIgnited = options.wasIgnited ??
+    (target ? (target.igniteTurns || 0) > 0 : false);
   const spellType = move.mageClass ||
     (move.id === "basic-spell" ? player.mageClass : null);
   const isFireSpell = spellType === "fire";
   const isIceSpell = spellType === "ice";
-  const wasIgnited = target ? (target.igniteTurns || 0) > 0 : false;
-  const baseDamage = combatMoveDamage(move);
-  recordPlayerCombatMove(move);
-  player.mana -= manaCost;
-
-  if (move.id === "focus-energy") {
-    player.focusCrit = true;
-    addCombatHistory("Focus Energy: your next attack or spell is a guaranteed crit.");
-    lastPlayerActionDealtDamage = false;
-    return true;
-  }
-
-  if (move.id === "ice-shield") {
-    player.iceShield = true;
-    addCombatHistory("Ice Shield will block the next hit.");
-    lastPlayerActionDealtDamage = false;
-    return true;
-  }
-
-  if (move.id === "basic-spell" && player.mageClass === MageClass.MINDMAGE) {
-    const dx = target.xpos - player.xpos;
-    const dy = target.ypos - player.ypos;
-    const distance = Math.hypot(dx, dy) || 1;
-
-    playerController.facing =
-      Math.abs(dx) > Math.abs(dy)
-        ? dx < 0 ? "left" : "right"
-        : dy < 0 ? "up" : "down";
-
-    playerController.attack(level);
-    playerTurn = false;
-
-    mindSpellAnimation = {
-      phase: "projectile",
-      x: player.xpos + (dx / distance) * 24,
-      y: player.ypos + (dy / distance) * 24,
-      vx: dx / distance,
-      vy: dy / distance,
-      speed: 9,
-      target,
-      move,
-      damage: baseDamage,
-      duration: 520
-    };
-    addCombatHistory(`Mind spell targets ${target.name}.`);
-    return true;
-  }
-
-  if (move.id === "basic-spell" && player.mageClass === MageClass.ICEMAGE) {
-    player.frostWard = true;
-    addCombatHistory("Spell: Frost Ward protects against the next hit.");
-    tryIceSpellFreeze(target);
-    lastPlayerActionDealtDamage = false;
-    return true;
-  }
 
   let spellDamage = baseDamage;
   if (move.id === "cold-snap" && lastPlayerActionDealtDamage === false) {
@@ -2141,7 +2426,7 @@ function castCombatSpell(
   }
 
   let dealtDirectDamage = 0;
-  if (spellDamage > 0) {
+  if (spellDamage > 0 && target) {
     const result = resolveEnemyDamage(target, spellDamage, { move });
     dealtDirectDamage = result.dealt;
     addCombatHistory(
@@ -2162,29 +2447,117 @@ function castCombatSpell(
       target.isAlive &&
       target.health / target.maxHealth < 0.2
     ) {
-      target.health = 0;
+      resolveEnemyDamage(target, target.health, {
+        canCrit: false,
+        move
+      });
       addCombatHistory(`${target.name} is incinerated.`);
+      if (!target.isAlive) addCombatHistory(`${target.name} is defeated.`);
     }
 
     if (target.isAlive) triggerMarkIfActive(target);
     if (target.isAlive) triggerBrandIfActive(target);
   }
 
-  if (target.isAlive && move.id === "brand") {
+  if (target?.isAlive && move.id === "brand") {
     target.brandActive = true;
     target.brandDamage = 50;
     target.brandIgnites = wasIgnited;
     addCombatHistory(`${target.name} is branded.`);
   }
 
-  if (isFireSpell && target.isAlive) {
+  if (isFireSpell && target?.isAlive) {
     handleFireSpellIgnite(target, move, wasIgnited);
   }
-  if (isIceSpell) {
+  if (isIceSpell && target) {
     tryIceSpellFreeze(target);
   }
 
   lastPlayerActionDealtDamage = dealtDirectDamage > 0;
+  return dealtDirectDamage;
+}
+
+function castCombatSpell(
+  target = getSelectedCombatTarget(),
+  move = pendingCombatAction
+) {
+  if (!move || move.category !== "spell") return false;
+  const requiresTarget = move.requiresTarget !== false;
+  if (requiresTarget && !target) return false;
+
+  const manaCost = combatSpellManaCost(move);
+  if (player.mana < manaCost) return false;
+
+  const wasIgnited = target ? (target.igniteTurns || 0) > 0 : false;
+  const baseDamage = combatMoveDamage(move, target);
+  recordPlayerCombatMove(move);
+  player.mana -= manaCost;
+
+  if (move.id === "focus-energy") {
+    player.focusCrit = true;
+    addCombatHistory("Focus Energy: your next attack or spell is a guaranteed crit.");
+    lastPlayerActionDealtDamage = false;
+    return true;
+  }
+
+  if (move.id === "ice-shield") {
+    player.iceShield = true;
+    addCombatHistory("Ice Shield will block the next hit.");
+    lastPlayerActionDealtDamage = false;
+    return true;
+  }
+
+  const magic = inventory.get(Magic);
+  if (magic?.heavyWand && move.id !== "basic-spell" && baseDamage > 0) {
+    player.delayedSpell = {
+      target,
+      move: { ...move },
+      baseDamage,
+      wasIgnited
+    };
+    playerTurn = false;
+    addCombatHistory(`${move.name} is delayed by Heavy Wand.`);
+    return true;
+  }
+
+  if (move.id === "basic-spell" && player.mageClass === MageClass.MINDMAGE) {
+    const dx = target.xpos - player.xpos;
+    const dy = target.ypos - player.ypos;
+    const distance = Math.hypot(dx, dy) || 1;
+
+    playerController.facing =
+      Math.abs(dx) > Math.abs(dy)
+        ? dx < 0 ? "left" : "right"
+        : dy < 0 ? "up" : "down";
+
+    playerController.attack(level);
+    playerTurn = false;
+
+    mindSpellAnimation = {
+      phase: "projectile",
+      x: player.xpos + (dx / distance) * 24,
+      y: player.ypos + (dy / distance) * 24,
+      vx: dx / distance,
+      vy: dy / distance,
+      speed: 9,
+      target,
+      move,
+      damage: baseDamage,
+      duration: 520
+    };
+    addCombatHistory(`Mind spell targets ${target.name}.`);
+    return true;
+  }
+
+  if (move.id === "basic-spell" && player.mageClass === MageClass.ICEMAGE) {
+    player.frostWard = true;
+    addCombatHistory("Spell: Frost Ward protects against the next hit.");
+    tryIceSpellFreeze(target);
+    lastPlayerActionDealtDamage = false;
+    return true;
+  }
+
+  resolveCombatSpellImpact(target, move, { baseDamage, wasIgnited });
   return true;
 }
 
@@ -2234,7 +2607,9 @@ function castCombatSpell(
       roomEnemies,
       duration: 600,
       splashRadius: 110,
-      damage: player.spellPower + player.magicPower
+      damage: typeof player.getSpellPower === "function"
+        ? player.getSpellPower()
+        : player.spellPower + player.magicPower
     };
 
     return true;
@@ -2319,6 +2694,19 @@ function castCombatSpell(
           addCombatHistory(`Ignite hits ${enemy.name} for ${result.dealt} damage.`);
           if (!enemy.isAlive) addCombatHistory(`${enemy.name} is defeated.`);
         }
+      }
+      if (!enemy.isAlive) continue;
+
+      if (enemy.poisonTurns > 0) {
+        const result = resolveEnemyDamage(
+          enemy,
+          enemy.poisonDamage || 10,
+          { canCrit: false }
+        );
+        enemy.poisonTurns -= 1;
+        if (enemy.poisonTurns <= 0) enemy.poisonDamage = 0;
+        addCombatHistory(`Poison hits ${enemy.name} for ${result.dealt} damage.`);
+        if (!enemy.isAlive) addCombatHistory(`${enemy.name} is defeated.`);
       }
       if (!enemy.isAlive) continue;
 
@@ -2449,6 +2837,13 @@ function updateEnemyTurnAnimation() {
       continue;
     }
 
+    if (enemy.enemyClass === EnemiesClass.DRAGON && enemy.restTurns > 0) {
+      enemy.restTurns -= 1;
+      addCombatHistory(`${enemy.name} rests for a turn.`);
+      advanceEnemyTurnDebuffs(enemy);
+      continue;
+    }
+
     activeEnemyTurn = enemy;
     enemy.turnReturnX = enemy.xpos;
     enemy.turnReturnY = enemy.ypos;
@@ -2474,7 +2869,23 @@ function updateEnemyTurnAnimation() {
     enemy.turnStalledFrames >= 12
   ) {
     enemy.attackDirection = Math.atan2(dy, dx);
-    const baseAttack = enemy.attackPower + enemy.meleePower;
+    const isDragon = enemy.enemyClass === EnemiesClass.DRAGON;
+    let dragonAttackType = "physical";
+    if (isDragon) {
+      dragonAttackType = enemy.nextAttackType || "physical";
+      if (dragonAttackType === "magic") {
+        enemy.restTurns = 1;
+        enemy.nextAttackType = "physical";
+      } else {
+        enemy.nextAttackType = "magic";
+      }
+    }
+    enemy.attackType = dragonAttackType;
+    const baseAttack = isDragon
+      ? (dragonAttackType === "magic"
+        ? enemy.spellPower
+        : enemy.attackPower + enemy.meleePower)
+      : enemy.attackPower + enemy.meleePower;
     let attackDamage = Math.max(
       1,
       Math.round(baseAttack * getEnemyDamageDealtMultiplier(enemy))
@@ -2485,11 +2896,20 @@ function updateEnemyTurnAnimation() {
     }
     const previousHealth = player.health;
     const warded = player.frostWard;
+    const sourceType = isDragon
+      ? (dragonAttackType === "magic" ? "spell" : "attack")
+      : (enemy.spellPower > 0 ? "spell" : "attack");
+    const attackName = isDragon
+      ? `${enemy.name}'s ${dragonAttackType} attack`
+      : `${enemy.name}'s attack`;
     if (player.iceShield && !warded) {
       player.iceShield = false;
-      player.health = Math.max(0, player.health - 10);
+      player.takeDamage(ICE_SHIELD_SELF_DAMAGE, { sourceType, attacker: enemy });
       if (typeof millis === "function") player.hurtStartTime = millis();
-      addCombatHistory(`${enemy.name}'s attack breaks Ice Shield for 10 damage.`);
+      addCombatHistory(
+        `${attackName} breaks Ice Shield for ` +
+        `${ICE_SHIELD_SELF_DAMAGE} damage.`
+      );
       const result = resolveEnemyDamage(enemy, 30, { canCrit: false });
       addCombatHistory(`Ice Shield deals ${result.dealt} damage to ${enemy.name}.`);
       if (!enemy.isAlive) addCombatHistory(`${enemy.name} is defeated.`);
@@ -2499,12 +2919,15 @@ function updateEnemyTurnAnimation() {
       const finalAttackDamage = counterActive
         ? Math.max(1, Math.round(attackDamage * 0.5))
         : attackDamage;
-      enemy.attack(player, finalAttackDamage);
+      enemy.attack(player, finalAttackDamage, {
+        sourceType,
+        attacker: enemy
+      });
       if (warded) {
-        addCombatHistory(`${enemy.name}'s attack is blocked by Frost Ward.`);
+        addCombatHistory(`${attackName} is blocked by Frost Ward.`);
       } else if (counterActive) {
         addCombatHistory(
-          `${enemy.name} attacks for ${Math.round(previousHealth - player.health)} damage ` +
+          `${attackName} hits for ${Math.round(previousHealth - player.health)} damage ` +
           `(${criticalHit ? "Critical, reduced by Counter" : "Counter reduced it"}).`
         );
         const result = resolveEnemyDamage(enemy, 40, { canCrit: false });
@@ -2512,10 +2935,17 @@ function updateEnemyTurnAnimation() {
         if (!enemy.isAlive) addCombatHistory(`${enemy.name} is defeated.`);
       } else {
         addCombatHistory(
-          `${enemy.name} attacks for ${Math.round(previousHealth - player.health)} damage` +
+          `${attackName} hits for ${Math.round(previousHealth - player.health)} damage` +
           `${criticalHit ? " (Critical!)" : ""}.`
         );
       }
+    }
+    const damageTaken = Math.max(0, Math.round(previousHealth - player.health));
+    if (damageTaken > 0 && gameStats) {
+      gameStats.damageTaken += damageTaken;
+    }
+    if (!warded) {
+      handleArmorOnHitEffects(enemy, sourceType);
     }
     advanceEnemyTurnDebuffs(enemy);
     enemy.attackAnimationUntil = now + 260;
@@ -2717,7 +3147,7 @@ function confirmCombatTarget() {
     return true;
   }
 
-  const damage = combatMoveDamage(move);
+  const damage = combatMoveDamage(move, target);
   const result = resolveEnemyDamage(target, damage, { move });
   recordPlayerCombatMove(move);
   addCombatHistory(
@@ -2726,6 +3156,9 @@ function confirmCombatTarget() {
   );
   if (move.id === "siphon-strike") {
     restorePlayerMana(25, "Siphon Strike");
+  }
+  if (target.isAlive) {
+    applyWeaponOnHitEffects(target, move);
   }
   if (target.isAlive) {
     if (move.id === "mark") {
@@ -2737,7 +3170,7 @@ function confirmCombatTarget() {
       target.skipMoves = Math.max(target.skipMoves || 0, move.skipMoves);
       addCombatHistory(`${target.name} is staggered.`);
     }
-    triggerBrandIfActive(target);
+    if (target.isAlive) triggerBrandIfActive(target);
   } else {
     addCombatHistory(`${target.name} is defeated.`);
   }

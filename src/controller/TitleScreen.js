@@ -19,6 +19,7 @@ let newButton;
 let loadButton;
 let ButCount = 0;
 let deathButton;
+let victoryButton;
 let runtimeErrorMessage = "";
 
 window.addEventListener("error", (event) => {
@@ -192,6 +193,19 @@ function setup() {
     });
     deathButton.hide();
 
+    victoryButton = createButton("Main Menu");
+    victoryButton.position(width / 2 - 90 * uiScale, height * 0.82);
+    victoryButton.size(180 * uiScale, 50 * uiScale);
+    victoryButton.style("background-color", color(255, 226, 130));
+    victoryButton.style("font-family", '"Press Start 2P", monospace');
+    victoryButton.style("text-align", "center");
+    victoryButton.style("cursor", "pointer");
+    victoryButton.mousePressed(() => {
+        victoryButton.hide();
+        returnToMainMenu();
+    });
+    victoryButton.hide();
+
     setupInventory();
 
 }
@@ -233,6 +247,10 @@ function layoutGameUI() {
     loadButton.position(width / 2 - loadButton.width / 2 + width / 5, height / 2 + 50 * uiScale);
     deathButton.position((width / 2) + 75 * uiScale, height * 0.55);
     deathButton.size(150 * uiScale, 75 * uiScale);
+    if (victoryButton) {
+        victoryButton.position(width / 2 - 90 * uiScale, height * 0.82);
+        victoryButton.size(180 * uiScale, 50 * uiScale);
+    }
 }
 
 function returnToMainMenu() {
@@ -262,6 +280,9 @@ function returnToMainMenu() {
     newButton.hide();
     loadButton.hide();
     deathButton.hide();
+    if (victoryButton) victoryButton.hide();
+    victoryPending = false;
+    victoryStats = null;
 
     if (saveMenuOpen) {
         saveOne.hide();
@@ -289,11 +310,16 @@ function draw() {
             drawMageSelect();
         } else if (gameState === "game") {
             drawDungeon();
-            if (player.health <= 0) {
+            if (victoryPending) {
+                triggerVictory();
+            } else if (player.health <= 0) {
                 secs = captureTime();
                 playerDeathStartedAt = millis();
                 gameState = "dying";
             }
+        } else if (gameState === "victory") {
+            if (victoryButton) victoryButton.show();
+            drawVictoryScreen();
         } else if (gameState === "dying") {
             drawDungeon();
             if (

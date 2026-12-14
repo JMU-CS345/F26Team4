@@ -102,14 +102,27 @@ function drawPlayerStats(x, y) {
     const critChance = typeof player.getCritChance === "function"
         ? player.getCritChance()
         : (player.critChance || 0);
+    const physicalPower = typeof player.getAttackPower === "function"
+        ? player.getAttackPower()
+        : player.attackPower + player.meleePower;
+    const magicPower = typeof player.getSpellPower === "function"
+        ? player.getSpellPower()
+        : player.spellPower + player.magicPower;
+    const defenseReduction = typeof player.getDefenseReductionPercent === "function"
+        ? player.getDefenseReductionPercent()
+        : 0;
     push();
     textAlign(LEFT, TOP);
-    textSize(6 * uiScale);
+    textSize(7 * uiScale);
     fill(255, 226, 130);
-    text(`PHYS ${player.attackPower + player.meleePower}`, x, y);
-    text(`MAGIC ${player.spellPower + player.magicPower}`, x, y + 15 * uiScale);
+    text(`PHYS ${physicalPower}`, x, y);
+    text(`MAGIC ${magicPower}`, x, y + 15 * uiScale);
     fill(167, 181, 202);
-    text(`DEF ${player.defense}`, x, y + 30 * uiScale);
+    text(
+        `DEF ${player.defense} (${defenseReduction}%)`,
+        x,
+        y + 30 * uiScale
+    );
     text(`CRIT ${Math.round(critChance)}%`, x, y + 45 * uiScale);
     pop();
 }
@@ -132,8 +145,17 @@ function drawEquipmentInfo(item, x, y) {
         text(`PHYS DMG +${item.getDamage()}`, x, y + 16 * uiScale);
     } else if (item instanceof Armor) {
         text(`DEF +${item.getDefense()}`, x, y + 16 * uiScale);
-    } else if (item.getDescription) {
-        text(item.getDescription(), x, y + 16 * uiScale);
+    }
+    if (item.getDescription && typeof item.getDescription() === "string") {
+        textSize(5.5 * uiScale);
+        fill(167, 181, 202);
+        text(
+            item.getDescription(),
+            x,
+            y + 28 * uiScale,
+            220 * uiScale,
+            24 * uiScale
+        );
     }
     pop();
 }
@@ -158,21 +180,30 @@ function drawSlot(x, y, w, h, item, perkIndex = -1) {
 }
 
 function drawSlotIcon(item, centerX, centerY, size, perkIndex) {
-    if (item instanceof Weapon && item.sprite &&
-        typeof weaponsTileset !== "undefined") {
-        imageMode(CENTER);
-        image(
-            weaponsTileset,
-            centerX,
-            centerY,
-            size * 0.65,
-            size * 0.65,
-            item.sprite.x,
-            item.sprite.y,
-            item.spriteSize,
-            item.spriteSize
-        );
-        return;
+    if (item.sprite) {
+        let sheet = null;
+        if (item.spriteSheet === "weapons" &&
+            typeof weaponsTileset !== "undefined" && weaponsTileset) {
+            sheet = weaponsTileset;
+        } else if (item.spriteSheet === "armor" &&
+            typeof armorTileset !== "undefined" && armorTileset) {
+            sheet = armorTileset;
+        }
+        if (sheet) {
+            imageMode(CENTER);
+            image(
+                sheet,
+                centerX,
+                centerY,
+                size * 0.65,
+                size * 0.65,
+                item.sprite.x,
+                item.sprite.y,
+                item.spriteSize,
+                item.spriteSize
+            );
+            return;
+        }
     }
 
     if (item instanceof Armor) {

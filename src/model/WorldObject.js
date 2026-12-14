@@ -312,7 +312,7 @@ class Barrel extends WorldObject {
 }
 
 class Chest extends WorldObject {
-    constructor(centerX, centerY, spriteSize, locked = false) {
+    constructor(centerX, centerY, spriteSize, locked = false, lootCategory = null) {
         const hitboxSize = spriteSize * 0.8;
         super({
             name: "Chest",
@@ -329,6 +329,7 @@ class Chest extends WorldObject {
         this.spriteSize = spriteSize;
         this.opened = false;
         this.locked = locked;
+        this.lootCategory = lootCategory;
         this.interactionRange = 5;
     }
 
@@ -366,7 +367,7 @@ class Chest extends WorldObject {
     }
 
     spawnLoot() {
-        const item = rollWeaponLoot();
+        const item = rollChestLoot(this.lootCategory);
         const centerX = this.spriteXpos + this.spriteSize / 2;
         const centerY = this.spriteYpos + this.spriteSize / 2;
         return spawnWorldDrop(
@@ -376,8 +377,8 @@ class Chest extends WorldObject {
 }
 
 class LockedChest extends Chest {
-    constructor(centerX, centerY, spriteSize) {
-        super(centerX, centerY, spriteSize, true);
+    constructor(centerX, centerY, spriteSize, lootCategory = null) {
+        super(centerX, centerY, spriteSize, true, lootCategory);
     }
 
     spawnLoot(player) {
@@ -389,7 +390,7 @@ class LockedChest extends Chest {
                 centerX - 24,
                 centerY - 6,
                 0,
-                rollWeaponLoot(),
+                rollChestLoot(this.lootCategory),
                 true
             ))
         ];
@@ -544,7 +545,6 @@ const SHOP_SCROLL_STOCK = 1;
 const SHOP_ITEM_PRICE = 50;
 const SHOP_POTION_STOCK = 3;
 const SHOP_KEY_STOCK = 1;
-const SHOP_ITEM_SLOTS = 3;
 const SHOP_ITEM_STOCK = 1;
 const SHOP_NOTICE_DURATION = 1600;
 const SHOP_INTERACTION_RANGE = 8;
@@ -607,6 +607,8 @@ class Shop extends WorldObject {
             interactable: true
         });
         this.interactionRange = SHOP_INTERACTION_RANGE;
+        const weaponItem = rollWeaponLoot();
+        const armorItem = rollArmorLoot();
         this.offers = [
             {
                 id: "healthPotion",
@@ -636,14 +638,22 @@ class Shop extends WorldObject {
                 stock: SHOP_SCROLL_STOCK,
                 remaining: SHOP_SCROLL_STOCK
             },
-            ...Array.from({ length: SHOP_ITEM_SLOTS - 1 }, (_, index) => ({
-                id: `item-${index + 2}`,
-                // Real shop items do not exist yet, so the slots stay placeholders.
-                label: `Placeholder Item ${index + 2}`,
+            {
+                id: "item-1",
+                label: weaponItem.getName(),
                 price: SHOP_ITEM_PRICE,
                 stock: SHOP_ITEM_STOCK,
-                remaining: SHOP_ITEM_STOCK
-            }))
+                remaining: SHOP_ITEM_STOCK,
+                item: weaponItem
+            },
+            {
+                id: "item-2",
+                label: armorItem.getName(),
+                price: SHOP_ITEM_PRICE,
+                stock: SHOP_ITEM_STOCK,
+                remaining: SHOP_ITEM_STOCK,
+                item: armorItem
+            }
         ];
         this.notice = "";
         this.receivedScroll = null;
@@ -707,8 +717,13 @@ class Shop extends WorldObject {
             if (moves.length > 0) {
                 this.receivedScroll = new Scroll(moves);
             }
+        } else if (offer.item) {
+            if (offer.item instanceof Weapon) {
+                equipWeapon(offer.item, player);
+            } else {
+                addItem(offer.item, player);
+            }
         }
-        // Placeholder item slots intentionally grant nothing yet.
     }
 
     showNotice(text) {

@@ -9,7 +9,8 @@ const EnemiesClass = Object.freeze({
     SKELETON: "skeleton",
     EVILMAGE: "evil-mage",
     GHOST: "ghost",
-    BAT: "bat"
+    BAT: "bat",
+    DRAGON: "dragon"
 });
 
 const MAGE_CLASS_STATS = Object.freeze({
@@ -69,6 +70,13 @@ const ENEMY_STATS = Object.freeze({
         health: 50,
         attackPower: 5,
         spellPower: 0
+    }),
+    [EnemiesClass.DRAGON]: Object.freeze({
+        name: "Dragon",
+        health: 450,
+        attackPower: 10,
+        spellPower: 15,
+        critChance: 0
     })
 });
 
@@ -105,6 +113,20 @@ function createStarterAttack() {
         throw new RangeError("Missing starting attack");
     }
     return { ...move };
+}
+
+const DEFENSE_SCALING = 25;
+
+function getDefenseDamageMultiplier(defense) {
+    const value = Math.max(0, Number(defense) || 0);
+    if (value <= 0) return 1;
+    return 1 - value / (value + DEFENSE_SCALING);
+}
+
+function getDefenseReductionPercent(defense) {
+    const value = Math.max(0, Number(defense) || 0);
+    if (value <= 0) return 0;
+    return Math.round((value / (value + DEFENSE_SCALING)) * 100);
 }
 
 class Entity {
@@ -150,12 +172,13 @@ class Entity {
         return this.health > 0;
     }
 
-    attack(target, power = this.attackPower + this.meleePower) {
-        return target.takeDamage(power);
+    attack(target, power = this.attackPower + this.meleePower, context = {}) {
+        return target.takeDamage(power, context);
     }
 
     takeDamage(amount) {
-        this.health = Math.max(0, this.health - (amount - amount * this.defense / 100));
+        const damage = Math.max(0, Number(amount) || 0);
+        this.health = Math.max(0, this.health - damage);
         return this.health;
     }
 
@@ -183,6 +206,7 @@ class Player extends Entity {
         }
 
         super({ name, ...stats, xpos, ypos });
+        this.baseMaxHealth = stats.maxHealth;
         this.collisionWidth = this.radius * 2 + 8;
         this.collisionHeight = this.radius * 2;
         this.gold = 0;
@@ -198,6 +222,8 @@ class Player extends Entity {
         this.chargedAttack = null;
         this.lastCombatMoveId = null;
         this.perfectedStrikeStreak = 0;
+        this.scorchplateTriggered = false;
+        this.delayedSpell = null;
         this.learnedMoves = [
             createStarterSpell(mageClass),
             createStarterAttack()
@@ -241,25 +267,90 @@ class Player extends Entity {
         return this.mana - previousMana;
     }
 
+    updateStats() {
+        const melee = inventory.get(Melee);
+        const magic = inventory.get(Magic);
+        const armor = inventory.get(Armor);
+
+        this.meleePower = melee ? melee.getDamage() : 0;
+        this.magicPower = magic ? magic.getDamage() : 0;
+        this.defense = armor ? armor.getDefense() : 0;
+
+        let maxHealth = this.baseMaxHealth || this.maxHealth;
+        if (magic?.maxHealthMultiplier) {
+            maxHealth *= magic.maxHealthMultiplier;
+        }
+        if (armor?.maxHealthMultiplier) {
+            maxHealth *= armor.maxHealthMultiplier;
+        }
+        this.maxHealth = Math.max(1, Math.round(maxHealth));
+        if (this.health > this.maxHealth) {
+            this.health = this.maxHealth;
+        }
+    }
+
+    getBaseSpellPower() {
+        let total = this.spellPower + this.magicPower;
+        const magic = inventory.get(Magic);
+        if (magic?.spellPowerMultiplier) {
+            total *= magic.spellPowerMultiplier;
+        }
+        return Math.round(total);
+    }
+
+    getAttackPower() {
+        const melee = inventory.get(Melee);
+        if (melee?.usesSpellPower) {
+            return this.getBaseSpellPower();
+        }
+        return this.attackPower + this.meleePower;
+    }
+
+    getSpellPower() {
+        const magic = inventory.get(Magic);
+        if (magic?.usesAttackPower) {
+            return this.attackPower + this.meleePower;
+        }
+        return this.getBaseSpellPower();
+    }
+
+    getDefenseReductionPercent() {
+        return getDefenseReductionPercent(this.defense);
+    }
+
     getCritChance(move = null) {
         let chance = this.critChance;
         if (this.mageClass === MageClass.MINDMAGE) chance += 20;
+        const armor = inventory.get(Armor);
+        if (armor?.critChanceBonus) {
+            chance += armor.critChanceBonus;
+        }
         if (move?.critChanceMultiplier) {
             chance *= move.critChanceMultiplier;
         }
         return Math.min(100, chance);
     }
 
-    takeDamage(amount) {
+    takeDamage(amount, context = {}) {
         if (this.frostWard) {
             this.frostWard = false;
             return this.health;
         }
 
-        const previousHealth = this.health;
-        const result = super.takeDamage(amount);
+        let finalDamage = Math.max(0, Number(amount) || 0);
+        finalDamage *= getDefenseDamageMultiplier(this.defense);
+        const armor = inventory.get(Armor);
+        if (armor && typeof armor.getDamageTakenMultiplier === "function") {
+            finalDamage *= armor.getDamageTakenMultiplier(context);
+        }
+        if (finalDamage > 0) {
+            finalDamage = Math.max(1, Math.round(finalDamage));
+        }
 
-        if (this.health < previousHealth) {
+        const previousHealth = this.health;
+        const result = super.takeDamage(finalDamage);
+
+        if (this.health < previousHealth && typeof millis === "function") {
             this.hurtStartTime = millis();
         }
 
@@ -290,16 +381,28 @@ class Enemy extends Entity {
         this.markDamage = 0;
         this.coldFrontTurns = 0;
         this.psychicTurns = 0;
+        this.poisonTurns = 0;
+        this.poisonDamage = 0;
+        this.restTurns = 0;
+        this.attackType = "physical";
+        this.nextAttackType = enemyClass === EnemiesClass.DRAGON
+            ? "physical"
+            : null;
         this.dropsSpawned = false;
     }
 
-    takeDamage(amount) {
+    takeDamage(amount, context = {}) {
         const wasAlive = this.isAlive;
         const result = super.takeDamage(amount);
-        if (wasAlive && !this.isAlive && !this.dropsSpawned) {
-            this.dropsSpawned = true;
-            if (typeof spawnEnemyDrop === "function") {
-                spawnEnemyDrop(this);
+        if (wasAlive && !this.isAlive) {
+            if (!this.dropsSpawned) {
+                this.dropsSpawned = true;
+                if (typeof spawnEnemyDrop === "function") {
+                    spawnEnemyDrop(this);
+                }
+            }
+            if (typeof handleEnemyDefeated === "function") {
+                handleEnemyDefeated(this, context);
             }
         }
         return result;

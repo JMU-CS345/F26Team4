@@ -202,14 +202,32 @@ describe("Shop offers", function () {
             .toBe(true);
     });
 
-    it("sells the placeholder item slots once each", function () {
+    it("sells real gear items in the item slots once each", function () {
+        inventory.set(Melee, null);
+        inventory.set(Magic, null);
+        inventory.set(Armor, null);
         const shop = createShop();
         const player = createPlayer(100);
+        const weaponOffer = shop.offers[4];
+        const armorOffer = shop.offers[5];
+
+        expect(weaponOffer.label).not.toContain("Placeholder");
+        expect(armorOffer.label).not.toContain("Placeholder");
+        expect(weaponOffer.item instanceof Weapon).toBe(true);
+        expect(armorOffer.item instanceof Armor).toBe(true);
+        expect(weaponOffer.label).toBe(weaponOffer.item.getName());
+        expect(armorOffer.label).toBe(armorOffer.item.getName());
 
         expect(shop.buy(4, player)).toBe(true);
         expect(player.gold).toBe(50);
         expect(shop.offers[4].remaining).toBe(0);
+        const weaponSlot = weaponOffer.item.itemType === Melee ? Melee : Magic;
+        expect(inventory.get(weaponSlot)).toBe(weaponOffer.item);
         expect(shop.buy(4, player)).toBe(false);
-        expect(player.gold).toBe(50);
+
+        expect(shop.buy(5, player)).toBe(true);
+        expect(player.gold).toBe(0);
+        expect(inventory.get(Armor)).toBe(armorOffer.item);
+        expect(shop.offers[5].remaining).toBe(0);
     });
 });

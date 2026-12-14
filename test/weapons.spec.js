@@ -14,8 +14,11 @@ describe("Weapons", function () {
         return spawnWorldDrop(new DroppedItem("item", x, y, 0, item, true));
     }
 
-    it("only offers the basic sword and staff as loot", function () {
-        expect(WEAPON_LOOT_POOL.length).toBe(2);
+    it("offers the expanded melee, magic, and armor item pools", function () {
+        expect(MELEE_ITEM_POOL.length).toBe(6);
+        expect(MAGIC_ITEM_POOL.length).toBe(10);
+        expect(ARMOR_ITEM_POOL.length).toBe(13);
+        expect(WEAPON_LOOT_POOL.length).toBe(16);
 
         const sword = createBasicSword();
         expect(sword instanceof Melee).toBe(true);
@@ -29,10 +32,76 @@ describe("Weapons", function () {
         expect(staff.getDamage()).toBe(8);
         expect(staff.sprite).toEqual({ x: 16, y: 48 });
 
-        for (let roll = 0; roll < 30; roll += 1) {
+        const magicNames = MAGIC_ITEM_POOL.map((create) => create().getName());
+        expect(magicNames).toContain("Fire Staff");
+        expect(magicNames).toContain("Soul Orb");
+        expect(magicNames).toContain("Staff of Overflow");
+        expect(magicNames).toContain("Glass Scepter");
+        expect(magicNames).toContain("Arcane Fist");
+        expect(magicNames).toContain("Heavy Wand");
+        expect(magicNames).toContain("Tome of Blood Bending");
+
+        const meleeNames = MELEE_ITEM_POOL.map((create) => create().getName());
+        expect(meleeNames).toContain("Vampiric Knife");
+        expect(meleeNames).toContain("Unquenchable Blade");
+        expect(meleeNames).toContain("Poison Shiv");
+        expect(meleeNames).toContain("Floating Dagger");
+        expect(meleeNames).toContain("Eternal Icicle");
+
+        for (const create of MELEE_ITEM_POOL) {
+            expect(create().sprite).toEqual({ x: 32, y: 112 });
+        }
+        for (const create of MAGIC_ITEM_POOL) {
+            expect(create().sprite).toEqual({ x: 16, y: 48 });
+        }
+        for (const create of ARMOR_ITEM_POOL) {
+            const armor = create();
+            expect(armor instanceof Armor).toBe(true);
+            expect(armor.getDefense()).toBeGreaterThan(0);
+            expect(armor.spriteSheet).toBe("armor");
+            expect(armor.sprite).toEqual({ x: 0, y: 16 });
+        }
+
+        for (let roll = 0; roll < 40; roll += 1) {
             const item = rollWeaponLoot();
             expect(item instanceof Melee || item instanceof Magic).toBe(true);
+            expect(item.sprite).toBeDefined();
         }
+    });
+
+    it("randomizes chest loot items and category order", function () {
+        const randomSpy = spyOn(Math, "random");
+        randomSpy.and.returnValues(0, 0.99);
+        expect(rollChestLoot("melee").getName()).toBe("Copper Shortsword");
+        expect(rollChestLoot("melee").getName()).toBe("Eternal Icicle");
+
+        randomSpy.and.returnValues(0.99, 0);
+        const categories = shuffleChestLootCategories();
+        expect(categories[0]).toBe("magic");
+        expect(categories.slice().sort()).toEqual(["armor", "magic", "melee"]);
+    });
+
+    it("assigns each chest a distinct loot category", function () {
+        window.sfxChest = { rate: function () {}, play: function () {} };
+        const mage = new Player(MageClass.FIREMAGE);
+
+        const meleeChest = new Chest(0, 0, 32, false, "melee");
+        meleeChest.onInteract(mage);
+        expect(worldDrops[0].item instanceof Melee).toBe(true);
+
+        resetWorldDrops();
+        const magicChest = new Chest(0, 0, 32, false, "magic");
+        magicChest.onInteract(mage);
+        expect(worldDrops[0].item instanceof Magic).toBe(true);
+
+        resetWorldDrops();
+        mage.keys = 1;
+        const armorChest = new LockedChest(0, 0, 32, "armor");
+        armorChest.onInteract(mage);
+        const armorDrop = worldDrops.find((drop) => drop.item instanceof Armor);
+        const scrollDrop = worldDrops.find((drop) => drop.item instanceof Scroll);
+        expect(armorDrop).toBeDefined();
+        expect(scrollDrop).toBeDefined();
     });
 
     it("uses the weapons sheet for a weapon on the ground", function () {

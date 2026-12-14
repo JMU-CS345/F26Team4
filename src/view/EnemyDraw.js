@@ -56,6 +56,9 @@ class EnemyView {
     } else if (enemy.enemyClass === "goblin") {
       shadowWidth = 88;
       shadowHeight = 46;
+    } else if (enemy.enemyClass === "dragon") {
+      shadowWidth = 124;
+      shadowHeight = 64;
     }
 
     push();
@@ -370,11 +373,22 @@ class EnemyView {
     translate(enemy.xpos, enemy.ypos);
     rotate(enemy.attackDirection || 0);
 
-    noFill();
-    stroke(255, 235, 130, 230);
-    strokeWeight(5);
-    line(5, -10, 25, 0);
-    line(5, 10, 25, 0);
+    if (enemy.enemyClass === "dragon" && enemy.attackType === "magic") {
+      noFill();
+      stroke(255, 95, 55, 235);
+      strokeWeight(4);
+      circle(24, 0, 18);
+      stroke(255, 200, 90, 220);
+      strokeWeight(2);
+      line(8, -8, 24, -14);
+      line(8, 8, 24, 14);
+    } else {
+      noFill();
+      stroke(255, 235, 130, 230);
+      strokeWeight(5);
+      line(5, -10, 25, 0);
+      line(5, 10, 25, 0);
+    }
 
     pop();
   }

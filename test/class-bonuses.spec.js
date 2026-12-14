@@ -30,6 +30,17 @@ describe("Mage class bonuses", function () {
         expect(mind.getCritChance(preciseBolt)).toBe(60);
     });
 
+    it("doubles crit chance on Precise Slash", function () {
+        const mind = new Player(MageClass.MINDMAGE);
+        const fire = new Player(MageClass.FIREMAGE);
+        const preciseSlash = SCROLL_MOVE_POOL.find(
+            (move) => move.id === "precise-slash"
+        );
+
+        expect(fire.getCritChance(preciseSlash)).toBe(20);
+        expect(mind.getCritChance(preciseSlash)).toBe(60);
+    });
+
     it("adds the class spell lists to the scroll pool", function () {
         const spellsFor = (mageClass) => SCROLL_MOVE_POOL.filter(
             (move) => move.category === "spell" && move.mageClass === mageClass
@@ -74,6 +85,23 @@ describe("Mage class bonuses", function () {
         expect(new Enemy(EnemiesClass.GOBLIN).maxHealth).toBe(150);
         expect(new Enemy(EnemiesClass.BAT).maxHealth).toBe(50);
         expect(new Enemy(EnemiesClass.SKELETON).maxHealth).toBe(175);
+    });
+
+    it("uses the dragon miniboss stats and rest state", function () {
+        const dragon = new Enemy(EnemiesClass.DRAGON);
+
+        expect(dragon.name).toBe("Dragon");
+        expect(dragon.maxHealth).toBe(450);
+        expect(dragon.attackPower).toBe(10);
+        expect(dragon.spellPower).toBe(15);
+        expect(dragon.critChance).toBe(0);
+        expect(dragon.nextAttackType).toBe("physical");
+        expect(dragon.restTurns).toBe(0);
+    });
+
+    it("describes Ice Shield's reduced self damage", function () {
+        const iceShield = SCROLL_MOVE_POOL.find((move) => move.id === "ice-shield");
+        expect(iceShield.effect).toContain("take 4 damage");
     });
 
     it("uses reduced base damage values for moves", function () {

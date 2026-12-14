@@ -809,6 +809,9 @@ class DungeonView {
         if (drop.spriteSheet === "weapons" &&
             typeof weaponsTileset !== "undefined" && weaponsTileset) {
             sourceSheet = weaponsTileset;
+        } else if (drop.spriteSheet === "armor" &&
+            typeof armorTileset !== "undefined" && armorTileset) {
+            sourceSheet = armorTileset;
         } else if (drop.spriteSheet === "scroll" &&
             typeof scrollTileset !== "undefined" && scrollTileset) {
             sourceSheet = scrollTileset;
