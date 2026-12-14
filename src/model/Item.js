@@ -1,21 +1,12 @@
 class Item {
     constructor(name, itemType, description) {
-        this.xPos = 0;
-        this.yPos = 0;
-        this.dropped = true;
         this.name = name;
         this.itemType = itemType;
         this.description = description;
     }
 
-    pickup() {
-        this.dropped = false;
-        addItem(this);
-    }
-
     drop(xPos, yPos) {
-        this.xPos = xPos;
-        this.yPos = yPos;
+        new DroppedItem("item", xPos, yPos, 0, this, true);
     }
 
     getName() {
