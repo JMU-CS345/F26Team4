@@ -67,8 +67,6 @@ const BARREL_DROP_TABLE = Object.freeze([
     { type: "healthPotion", chance: 0.05 },
     { type: "manaPotion", chance: 0.05 },
     { type: "key", chance: 0.03 },
-    { type: "key", chance: 0.05 },
-    { type: "item", chance: 1.0 }, //test item chance
 ]);
 
 const DROPPED_ITEM_SPRITES = Object.freeze({
@@ -188,23 +186,12 @@ class Barrel extends WorldObject {
 
         const drop = rollBarrelDrop();
         if (drop) {
-            if (drop.type == "item") {
-                this.drop = new DroppedItem(
-                    drop.type,
-                    this.xpos + this.width / 2,
-                    this.ypos + this.height / 2,
-                    drop.goldAmount,
-                    new Armor("Gold", "armor", 100), //test item
-                    true
-                );
-            } else {
-                this.drop = new DroppedItem(
+            this.drop = new DroppedItem(
                 drop.type,
                 this.xpos + this.width / 2,
                 this.ypos + this.height / 2,
-                drop.goldAmount,
-                );
-            }
+                drop.goldAmount
+            );
         }
     }
 }
