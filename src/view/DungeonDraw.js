@@ -67,6 +67,90 @@ const WALL_CASE_TILES = {
 };
 const tileSelectionCache = new WeakMap();
 
+function drawEnemyAggroAreas(areas, dungeon, geometry, level) {
+    push();
+    rectMode(CORNER);
+    for (const area of areas) {
+        const firstCellX = Math.floor((area.x - area.radius) / area.gridSize);
+        const lastCellX = Math.floor((area.x + area.radius) / area.gridSize);
+        const firstCellY = Math.floor((area.y - area.radius) / area.gridSize);
+        const lastCellY = Math.floor((area.y + area.radius) / area.gridSize);
+        const cells = [];
+        const inside = new Set();
+
+        for (let cellY = firstCellY; cellY <= lastCellY; cellY += 1) {
+            for (let cellX = firstCellX; cellX <= lastCellX; cellX += 1) {
+                const centerX = (cellX + 0.5) * area.gridSize;
+                const centerY = (cellY + 0.5) * area.gridSize;
+                if (Math.hypot(centerX - area.x, centerY - area.y) > area.radius) {
+                    continue;
+                }
+                const inRoom = dungeon.rooms.some((room) => {
+                    const position = geometry.positions[room.id];
+                    return centerX >= position.x &&
+                        centerX < position.x + room.width &&
+                        centerY >= position.y &&
+                        centerY < position.y + room.height;
+                });
+                const inTunnel = geometry.tunnels.some((tunnel) =>
+                    centerX >= tunnel.x &&
+                    centerX < tunnel.x + tunnel.width &&
+                    centerY >= tunnel.y &&
+                    centerY < tunnel.y + tunnel.height
+                );
+                if (!inRoom && !inTunnel) continue;
+                if (level && !level.hasLineOfSight(
+                    area.x,
+                    area.y,
+                    centerX,
+                    centerY
+                )) {
+                    continue;
+                }
+
+                cells.push({ x: cellX, y: cellY });
+                inside.add(`${cellX},${cellY}`);
+            }
+        }
+
+        noStroke();
+        fill(255, 65, 75, 52);
+        for (const cell of cells) {
+            rect(
+                cell.x * area.gridSize,
+                cell.y * area.gridSize,
+                area.gridSize,
+                area.gridSize
+            );
+        }
+
+        stroke(255, 100, 110, 145);
+        strokeWeight(2);
+        drawingContext.setLineDash([10, 3]);
+        drawingContext.lineDashOffset = -millis() / 300;
+        drawingContext.lineCap = "butt";
+        drawingContext.lineJoin = "miter";
+        const cellSize = area.gridSize;
+        for (const cell of cells) {
+            const x = cell.x * cellSize;
+            const y = cell.y * cellSize;
+            if (!inside.has(`${cell.x - 1},${cell.y}`)) {
+                line(x, y + cellSize, x, y);
+            }
+            if (!inside.has(`${cell.x + 1},${cell.y}`)) {
+                line(x + cellSize, y, x + cellSize, y + cellSize);
+            }
+            if (!inside.has(`${cell.x},${cell.y - 1}`)) {
+                line(x, y, x + cellSize, y);
+            }
+            if (!inside.has(`${cell.x},${cell.y + 1}`)) {
+                line(x + cellSize, y + cellSize, x, y + cellSize);
+            }
+        }
+    }
+    pop();
+}
+
 function tileCoordinateHash(tileX, tileY) {
     let hash = Math.imul(tileX ^ 0x9e3779b9, 0x45d9f3b);
     hash = Math.imul((hash ^ (hash >>> 16)) ^ tileY, 0x45d9f3b);
@@ -115,7 +199,7 @@ class DungeonView {
         this.wallShapeGeometry = null;
     }
 
-    draw(dungeon, geometry, player, playerView, walls, enemies, enemyView, arrows = [], nearbyInteractable = null, specialRoomChoice = null, statChangePopups = [], shopMenu = null) {
+    draw(dungeon, geometry, player, playerView, walls, enemies, enemyView, nearbyInteractable = null, specialRoomChoice = null, statChangePopups = [], shopMenu = null, aggroAreas = [], level = null, scrollMenu = null) {
         if (!dungeon || !Array.isArray(dungeon.rooms) || dungeon.rooms.length < 2 ||
             !Array.isArray(enemies) || !enemyView || !Array.isArray(dungeon.connections) ||
             !geometry || !geometry.positions || !Array.isArray(geometry.tunnels) ||
@@ -123,7 +207,7 @@ class DungeonView {
             !Number.isFinite(geometry.width) || geometry.width <= 0 ||
             !Number.isFinite(geometry.height) || geometry.height <= 0 ||
             !player || !playerView || !Array.isArray(enemies) || !enemyView ||
-            !Array.isArray(walls) || !Array.isArray(arrows)) {
+            !Array.isArray(walls)) {
             throw new RangeError("The dungeon view requires rooms, connections, positioned tunnels, valid dimensions, a player, and walls");
         }
 
@@ -160,13 +244,28 @@ class DungeonView {
         const roomPosition = geometry.positions[cameraRoom.id];
         const roomCenterX = roomPosition.x + cameraRoom.width / 2;
         const roomCenterY = roomPosition.y + cameraRoom.height / 2;
-        const zoom = 1.75;
+        const zoom = 1.25 * width / UI_REFERENCE_WIDTH;
         const aspectRatio = width / height;
         const verticalFollowScale = 2.5;
-        const targetX = roomCenterX + (player.xpos - roomCenterX) * 0.1;
-        const targetY = roomCenterY +
-            (player.ypos - roomCenterY) * 0.1 * verticalFollowScale +
-            (player.combatCameraOffsetY || 0);
+        const combatEnemies = combatActive
+            ? activeCombatEnemies.filter((enemy) => enemy.isAlive)
+            : [];
+        let targetX;
+        let targetY;
+        if (combatEnemies.length > 0) {
+            const combatants = [player, ...combatEnemies];
+            const minX = Math.min(...combatants.map((combatant) => combatant.xpos));
+            const maxX = Math.max(...combatants.map((combatant) => combatant.xpos));
+            const minY = Math.min(...combatants.map((combatant) => combatant.ypos));
+            const maxY = Math.max(...combatants.map((combatant) => combatant.ypos));
+            targetX = (minX + maxX) / 2;
+            targetY = (minY + maxY) / 2;
+        } else {
+            targetX = roomCenterX + (player.xpos - roomCenterX) * 0.1;
+            targetY = roomCenterY +
+                (player.ypos - roomCenterY) * 0.1 * verticalFollowScale +
+                (player.combatCameraOffsetY || 0);
+        }
         if (this.cameraX === null || this.cameraY === null) {
             this.cameraX = targetX;
             this.cameraY = targetY;
@@ -185,14 +284,19 @@ class DungeonView {
         for (const room of dungeon.rooms) {
             this.drawRoom(room, geometry.positions[room.id], zoom);
         }
+        drawEnemyAggroAreas(aggroAreas, dungeon, geometry, level);
+        playerView.drawShadow(player);
+        for (const enemy of enemies) {
+            enemyView.drawShadow(enemy);
+        }
         for (const barrel of geometry.barrels || []) {
             this.drawBarrel(barrel, "lower");
         }
         for (const enemy of enemies) {
-            enemyView.draw(enemy, enemy === selectedCombatTarget);
-        }
-        for (const arrow of arrows) {
-            enemyView.drawArrow(arrow);
+            enemyView.draw(
+                enemy,
+                enemy === selectedCombatTarget || enemy === hoveredCombatTarget
+            );
         }
         if (playerMagicProjectile) {
             enemyView.drawPlayerMagicProjectile(
@@ -214,7 +318,6 @@ class DungeonView {
         if (mindSpellAnimation) {
             enemyView.drawMindSpell(mindSpellAnimation);
         }
-        playerView.drawShadow(player);
         this.drawWalls(walls, true);
         playerView.draw(
             player,
@@ -257,6 +360,12 @@ class DungeonView {
             playerController.attackStartTime,
             "upper"
         );
+        for (const drop of geometry.drops || []) {
+            this.drawDroppedItem(
+                drop,
+                this.isWithinInteractionRange(drop, player)
+            );
+        }
         for (const object of geometry.specialRoomObjects || []) {
             if (object instanceof Fountain) {
                 this.drawFountain(object, "upper");
@@ -265,6 +374,11 @@ class DungeonView {
             }
         }
         this.drawSideWalls(walls);
+        if (combatActive) {
+            for (const enemy of enemies) {
+                enemyView.drawHealthBar(enemy);
+            }
+        }
         for (const cobweb of geometry.cobwebs || []) {
             this.drawCobweb(cobweb);
         }
@@ -274,7 +388,7 @@ class DungeonView {
         if (nearbyInteractable) {
             if (specialRoomChoice) {
                 this.drawSpecialRoomChoices(specialRoomChoice);
-            } else {
+            } else if (!scrollMenu) {
                 this.drawInteractionPrompt(nearbyInteractable, player);
             }
         }
@@ -286,13 +400,17 @@ class DungeonView {
         if (shopMenu) {
             this.drawShopMenu(shopMenu, player);
         }
+        if (scrollMenu) {
+            this.drawScrollLearnMenu(scrollMenu, player);
+        }
     }
 
     drawMinimap(dungeon, geometry, cameraRoom) {
-        const margin = 12;
-        const panelWidth = Math.max(1, Math.min(240, width - margin * 2));
-        const panelHeight = Math.max(1, Math.min(180, height - margin * 2));
-        const padding = 8;
+        const uiScale = getUIScale();
+        const margin = 4 * uiScale;
+        const panelWidth = Math.max(1, Math.min(240 * uiScale, width - margin * 2));
+        const panelHeight = Math.max(1, Math.min(180 * uiScale, height - margin * 2));
+        const padding = 8 * uiScale;
         const mapScale = Math.min(
             (panelWidth - padding * 2) / geometry.width,
             (panelHeight - padding * 2) / geometry.height
@@ -305,10 +423,21 @@ class DungeonView {
         const mapY = panelY + (panelHeight - mapHeight) / 2;
 
         push();
-        noStroke();
-        fill(17, 23, 34, 220);
-        rect(panelX, panelY, panelWidth, panelHeight, 8);
+        strokeWeight(2 * uiScale);
+        stroke(120, 96, 148);
+        fill(22, 15, 28, 238);
+        rect(panelX, panelY, panelWidth, panelHeight);
+        noFill();
+        stroke(167, 181, 202, 70);
+        strokeWeight(uiScale);
+        rect(
+            panelX + 3 * uiScale,
+            panelY + 3 * uiScale,
+            panelWidth - 6 * uiScale,
+            panelHeight - 6 * uiScale
+        );
 
+        noStroke();
         fill(167, 181, 202);
         for (let index = 0; index < dungeon.connections.length; index += 1) {
             const connection = dungeon.connections[index];
@@ -369,7 +498,7 @@ class DungeonView {
             );
         }
 
-        const roomIconSize = 14;
+        const roomIconSize = 14 * uiScale;
         for (const room of dungeon.rooms) {
             if (!this.exploredRoomIds.has(room.id)) {
                 continue;
@@ -382,9 +511,9 @@ class DungeonView {
                 image(bossIcon, iconX, iconY, roomIconSize, roomIconSize);
             } else if (room.type === "special") {
                 textAlign(CENTER, CENTER);
-                textSize(10);
+                textSize(10 * uiScale);
                 stroke(17, 23, 34);
-                strokeWeight(2);
+                strokeWeight(2 * uiScale);
                 fill(255);
                 text("?", iconX, iconY);
             } else if (room.type === "shop") {
@@ -423,7 +552,7 @@ class DungeonView {
         circle(
             mapX + (playerRoomPosition.x + cameraRoom.width / 2) * mapScale,
             mapY + (playerRoomPosition.y + cameraRoom.height / 2) * mapScale,
-            7
+            7 * uiScale
         );
         pop();
     }
@@ -670,24 +799,66 @@ class DungeonView {
         pop();
     }
 
-    drawDroppedItem(drop) {
-        const bobOffset = drop.bobbing
-            ? Math.sin(millis() / 250 + drop.bobPhase) * 2.5
-            : 0;
+    drawDroppedItem(drop, showName = false) {
+        const bobOffset = drop.getBobOffset
+            ? drop.getBobOffset()
+            : drop.bobbing
+                ? Math.sin(millis() / 250 + drop.bobPhase) * 2.5
+                : 0;
+        let sourceSheet = dungeonTileset;
+        if (drop.spriteSheet === "weapons" &&
+            typeof weaponsTileset !== "undefined" && weaponsTileset) {
+            sourceSheet = weaponsTileset;
+        } else if (drop.spriteSheet === "armor" &&
+            typeof armorTileset !== "undefined" && armorTileset) {
+            sourceSheet = armorTileset;
+        } else if (drop.spriteSheet === "scroll" &&
+            typeof scrollTileset !== "undefined" && scrollTileset) {
+            sourceSheet = scrollTileset;
+        }
+        const sourceSize = drop.sourceSize || TILE_SIZE;
         push();
         imageMode(CENTER);
         image(
-            dungeonTileset,
+            sourceSheet,
             drop.xpos + drop.width / 2,
             drop.ypos + drop.height / 2 + bobOffset,
             drop.width,
             drop.height,
             drop.spriteX,
             drop.spriteY,
-            TILE_SIZE,
-            TILE_SIZE
+            sourceSize,
+            sourceSize
         );
+        if (showName && drop.item && typeof drop.item.getName === "function") {
+            const label = drop.item.getName();
+            rectMode(CORNER);
+            textFont("Press Start 2P");
+            textAlign(CENTER, TOP);
+            textSize(6);
+            const labelWidth = textWidth(label) + 6;
+            const labelX = drop.xpos + drop.width / 2;
+            const labelY = drop.ypos + drop.height + 2 + bobOffset;
+            noStroke();
+            fill(22, 15, 28, 210);
+            rect(labelX - labelWidth / 2, labelY, labelWidth, 10, 2);
+            fill(255);
+            text(label, labelX, labelY + 1);
+        }
         pop();
+    }
+
+    isWithinInteractionRange(object, player) {
+        if (!object || !player) {
+            return false;
+        }
+        const range = object.interactionRange || 0;
+        const halfWidth = (player.collisionWidth || player.radius * 2) / 2;
+        const halfHeight = (player.collisionHeight || player.radius * 2) / 2;
+        return player.xpos - halfWidth - range < object.xpos + object.width &&
+            player.xpos + halfWidth + range > object.xpos &&
+            player.ypos - halfHeight - range < object.ypos + object.height &&
+            player.ypos + halfHeight + range > object.ypos;
     }
 
     drawFountain(fountain, part = "full") {
@@ -801,8 +972,8 @@ class DungeonView {
     drawSpecialRoomChoices(object) {
         const position = object.getInteractionPromptPosition();
         const choices = object instanceof Altar
-            ? ["1  Sacrifice Health", "2  Leave"]
-            : ["1  Restore Health", "2  Restore Mana", "3  Leave"];
+            ? ["1  Sacrifice Health", "E  Leave"]
+            : ["1  Restore Health", "2  Restore Mana", "E  Leave"];
         const textPadding = 5;
         push();
         textSize(7);
@@ -826,6 +997,121 @@ class DungeonView {
         choices.forEach((choice, index) => {
             text(choice, panelX + textPadding, panelY + 9 + index * rowGap);
         });
+        pop();
+    }
+
+    drawScrollLearnMenu(scrollMenu, player) {
+        const moves = scrollMenu?.moves || scrollMenu?.drop?.item?.moves || [];
+        if (moves.length === 0) return;
+        const uiScale = getUIScale();
+        const panelWidth = Math.min(660 * uiScale, width - 32 * uiScale);
+        const padding = 16 * uiScale;
+        const panelHeight = (82 + moves.length * 64) * uiScale;
+        const panelX = (width - panelWidth) / 2;
+        const panelY = Math.max(8 * uiScale, (height - panelHeight) / 2);
+
+        push();
+        textFont("Press Start 2P");
+        rectMode(CORNER);
+        stroke(120, 96, 148);
+        strokeWeight(2 * uiScale);
+        fill(22, 15, 28, 246);
+        rect(panelX, panelY, panelWidth, panelHeight);
+        noFill();
+        stroke(167, 181, 202, 70);
+        strokeWeight(uiScale);
+        rect(
+            panelX + 3 * uiScale,
+            panelY + 3 * uiScale,
+            panelWidth - 6 * uiScale,
+            panelHeight - 6 * uiScale
+        );
+
+        noStroke();
+        fill(255);
+        textAlign(LEFT, TOP);
+        textSize(11 * uiScale);
+        text("SCROLL OF KNOWLEDGE", panelX + padding, panelY + 12 * uiScale);
+        textSize(7 * uiScale);
+        fill(167, 181, 202);
+        text(
+            "Choose one move to learn:",
+            panelX + padding,
+            panelY + 34 * uiScale
+        );
+
+        let rowY = panelY + 54 * uiScale;
+        moves.forEach((move, index) => {
+            const rowX = panelX + padding;
+            const rowWidth = panelWidth - padding * 2;
+            noStroke();
+            fill(39, 29, 49);
+            rect(rowX, rowY, rowWidth, 56 * uiScale);
+            stroke(120, 96, 148);
+            strokeWeight(uiScale);
+            noFill();
+            rect(rowX, rowY, rowWidth, 56 * uiScale);
+            noStroke();
+
+            const cost = move.category === "spell"
+                ? `${typeof combatSpellManaCost === "function"
+                    ? combatSpellManaCost(move)
+                    : (move.manaCost ?? 0)} Mana`
+                : "None";
+            const damageParts = typeof combatMoveDamageParts === "function"
+                ? combatMoveDamageParts(move)
+                : { base: move.damage || 0, extra: 0 };
+            const kind = move.category === "spell" ? "SPELL" : "ATTACK";
+            const nameColor = typeof getCombatMoveColor === "function"
+                ? getCombatMoveColor(move, player.mageClass)
+                : [255, 255, 255];
+
+            textAlign(LEFT, TOP);
+            textSize(8 * uiScale);
+            const title = `${index + 1}  ${move.name}`;
+            fill(nameColor[0], nameColor[1], nameColor[2]);
+            text(title, rowX + 8 * uiScale, rowY + 7 * uiScale);
+            fill(167, 181, 202);
+            text(
+                `  [${kind}]`,
+                rowX + 8 * uiScale + textWidth(title),
+                rowY + 7 * uiScale
+            );
+            fill(255, 226, 130);
+            textSize(6.5 * uiScale);
+            const damageText = `Cost: ${cost}   Damage: ${damageParts.base}`;
+            text(damageText, rowX + 8 * uiScale, rowY + 22 * uiScale);
+            if (damageParts.extra > 0) {
+                fill(90, 240, 120);
+                text(
+                    ` +${damageParts.extra}`,
+                    rowX + 8 * uiScale + textWidth(damageText),
+                    rowY + 22 * uiScale
+                );
+            }
+            if (move.effect) {
+                fill(200, 200, 210);
+                textSize(6 * uiScale);
+                text(
+                    move.effect,
+                    rowX + 8 * uiScale,
+                    rowY + 35 * uiScale,
+                    rowWidth - 16 * uiScale,
+                    18 * uiScale
+                );
+            }
+            rowY += 64 * uiScale;
+        });
+
+        fill(167, 181, 202);
+        textAlign(LEFT, TOP);
+        textSize(6 * uiScale);
+        const optionRange = moves.length === 1 ? "1" : `1-${moves.length}`;
+        text(
+            `${optionRange}  Learn Move      E / ESC  Leave Scroll`,
+            panelX + padding,
+            panelY + panelHeight - 22 * uiScale
+        );
         pop();
     }
 
@@ -954,47 +1240,48 @@ class DungeonView {
 
     drawShopMenu(shop, player) {
         const offers = shop.offers;
-        const rowHeight = 26;
-        const padding = 16;
-        const panelWidth = Math.min(540, width - 32);
-        const panelHeight = 44 + offers.length * rowHeight + 48;
+        const uiScale = getUIScale();
+        const rowHeight = 26 * uiScale;
+        const padding = 16 * uiScale;
+        const panelWidth = Math.min(540 * uiScale, width - 32 * uiScale);
+        const panelHeight = (44 + offers.length * 26 + 48) * uiScale;
         const panelX = (width - panelWidth) / 2;
-        const panelY = Math.max(12, (height - panelHeight) / 2 - 40);
+        const panelY = Math.max(12 * uiScale, (height - panelHeight) / 2 - 40 * uiScale);
         const gold = player.gold || 0;
-        const nameX = panelX + padding + 26;
+        const nameX = panelX + padding + 26 * uiScale;
 
         push();
         textFont("Press Start 2P");
         rectMode(CORNER);
         stroke(255);
-        strokeWeight(1);
+        strokeWeight(uiScale);
         fill(17, 23, 34, 242);
-        rect(panelX, panelY, panelWidth, panelHeight, 8);
+        rect(panelX, panelY, panelWidth, panelHeight, 8 * uiScale);
 
         noStroke();
         fill(255);
         textAlign(LEFT, TOP);
-        textSize(14);
+        textSize(14 * uiScale);
         text("SHOP", panelX + padding, panelY + padding);
 
-        let rowY = panelY + padding + 28;
+        let rowY = panelY + padding + 28 * uiScale;
         offers.forEach((offer, index) => {
             const soldOut = offer.remaining <= 0;
             const affordable = gold >= offer.price;
             noStroke();
             fill(soldOut || !affordable ? 120 : 255);
-            textSize(9);
+            textSize(9 * uiScale);
             textAlign(LEFT, TOP);
             text(`${index + 1}`, panelX + padding, rowY);
             text(offer.label, nameX, rowY);
             if (soldOut) {
                 stroke(232, 96, 96);
-                strokeWeight(3);
-                line(nameX, rowY + 5, nameX + textWidth(offer.label), rowY + 5);
+                strokeWeight(3 * uiScale);
+                line(nameX, rowY + 5 * uiScale, nameX + textWidth(offer.label), rowY + 5 * uiScale);
                 noStroke();
             }
             textAlign(RIGHT, TOP);
-            text(`${offer.price}g`, panelX + panelWidth - padding - 60, rowY);
+            text(`${offer.price}g`, panelX + panelWidth - padding - 60 * uiScale, rowY);
             if (offer.stock > 1) {
                 text(
                     `${offer.remaining}/${offer.stock}`,
@@ -1006,14 +1293,14 @@ class DungeonView {
         });
 
         textAlign(LEFT, TOP);
-        textSize(10);
+        textSize(10 * uiScale);
         fill(255, 226, 130);
         if (shop.notice && Date.now() < shop.noticeUntil) {
-            text(shop.notice, panelX + padding, rowY + 6);
+            text(shop.notice, panelX + padding, rowY + 6 * uiScale);
         }
         fill(255);
         textAlign(CENTER, TOP);
-        text("E To Leave", panelX + panelWidth / 2, rowY + 24);
+        text("E To Leave", panelX + panelWidth / 2, rowY + 24 * uiScale);
         pop();
     }
 

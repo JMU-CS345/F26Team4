@@ -32,6 +32,7 @@ class PlayerController {
     this.nearbyInteractable = null;
     this.specialRoomChoice = null;
     this.shopMenu = null;
+    this.scrollMenu = null;
     this.isMoving = false;
     this.facing = "down";
     this.isAttacking = false;
@@ -41,11 +42,18 @@ class PlayerController {
   }
 
   update(level, enemies = [], movementLocked = false) {
+    if (this.scrollMenu) {
+      this.isMoving = false;
+      this.updateScrollMenu();
+      return;
+    }
+
     if (this.specialRoomChoice) {
       this.isMoving = false;
+      const leaveRequested = GAME_INTERACT_REQUESTED ||
+        MENU_CHOICE_REQUESTED === "cancel";
       GAME_INTERACT_REQUESTED = false;
       const specialRoomObject = this.specialRoomChoice;
-      const leaveChoice = specialRoomObject instanceof Altar ? 2 : 3;
       let consumed = false;
       if (specialRoomObject instanceof Fountain && MENU_CHOICE_REQUESTED === 1) {
         consumed = specialRoomObject.restore(this.player, "health");
@@ -58,7 +66,7 @@ class PlayerController {
       if (consumed) {
         this.specialRoomChoice = null;
         this.nearbyInteractable = null;
-      } else if (MENU_CHOICE_REQUESTED === leaveChoice || MENU_CHOICE_REQUESTED === "cancel") {
+      } else if (leaveRequested) {
         this.specialRoomChoice = null;
       }
       MENU_CHOICE_REQUESTED = null;
@@ -73,7 +81,13 @@ class PlayerController {
       if (leaving) {
         this.shopMenu = null;
       } else if (Number.isInteger(MENU_CHOICE_REQUESTED)) {
-        this.shopMenu.buy(MENU_CHOICE_REQUESTED - 1, this.player);
+        const shop = this.shopMenu;
+        const bought = shop.buy(MENU_CHOICE_REQUESTED - 1, this.player);
+        if (bought && shop.receivedScroll) {
+          this.scrollMenu = { moves: shop.receivedScroll.moves };
+          shop.receivedScroll = null;
+          this.shopMenu = null;
+        }
       }
       MENU_CHOICE_REQUESTED = null;
       return;
@@ -103,6 +117,10 @@ class PlayerController {
     if (keyIsDown(68) || keyIsDown(RIGHT_ARROW)) dx += 1; // D / right
     if (keyIsDown(87) || keyIsDown(UP_ARROW)) dy -= 1; // W / up
     if (keyIsDown(83) || keyIsDown(DOWN_ARROW)) dy += 1; // S / down
+
+    if (dx !== 0 && dy !== 0) {
+      dx = 0;
+    }
   
     const isMoving = dx !== 0 || dy !== 0;
 
@@ -143,6 +161,11 @@ class PlayerController {
         this.specialRoomChoice = this.nearbyInteractable;
       } else if (this.nearbyInteractable instanceof Shop) {
         this.shopMenu = this.nearbyInteractable;
+      } else if (
+        this.nearbyInteractable instanceof DroppedItem &&
+        this.nearbyInteractable.item instanceof Scroll
+      ) {
+        this.scrollMenu = { drop: this.nearbyInteractable };
       } else {
         this.nearbyInteractable?.onInteract?.(this.player);
       }
@@ -156,17 +179,58 @@ class PlayerController {
     }
   }
 
+  updateScrollMenu() {
+    const menu = this.scrollMenu;
+    if (!menu) {
+      GAME_INTERACT_REQUESTED = false;
+      MENU_CHOICE_REQUESTED = null;
+      return;
+    }
+    const drop = menu.drop;
+    const moves = menu.moves || drop?.item?.moves || [];
+    const choice = MENU_CHOICE_REQUESTED;
+    const leaving = GAME_INTERACT_REQUESTED || choice === "cancel";
+
+    if (Number.isInteger(choice) && choice > 0 && choice <= moves.length) {
+      this.player.learnCombatMove(moves[choice - 1]);
+      if (drop) {
+        removeWorldDrop(drop);
+      }
+      this.scrollMenu = null;
+      this.nearbyInteractable = null;
+    } else if (leaving) {
+      this.scrollMenu = null;
+    }
+
+    GAME_INTERACT_REQUESTED = false;
+    MENU_CHOICE_REQUESTED = null;
+  }
+
   collectDrops(level) {
-    for (const object of level.walls) {
+    for (const object of [...level.walls]) {
       const drop = object.drop;
-      if (!drop) continue;
-      const pickupRadius = this.player.radius + drop.width / 2;
-      if (drop.interactable) {
+      if (drop) {
+        const pickupRadius = this.player.radius + drop.width / 2;
+        if (!drop.interactable && drop.collidesWithCircle(
+          this.player.xpos,
+          this.player.ypos,
+          pickupRadius
+        )) {
+          drop.pickup(this.player);
+          object.drop = null;
+        }
         continue;
       }
-      if (drop.collidesWithCircle(this.player.xpos, this.player.ypos, pickupRadius)) {
-        drop.pickup(this.player);
-        object.drop = null;
+      if (object instanceof DroppedItem && !object.interactable) {
+        const pickupRadius = this.player.radius + object.width / 2;
+        if (object.collidesWithCircle(
+          this.player.xpos,
+          this.player.ypos,
+          pickupRadius
+        )) {
+          object.pickup(this.player);
+          removeWorldDrop(object);
+        }
       }
     }
   }

@@ -32,11 +32,11 @@ canvas {
   position: absolute;
   box-sizing: border-box;
   font-family: "Press Start 2P", monospace !important;
-  font-size: clamp(8px, 0.8vw, 12px) !important;
+  font-size: var(--ui-font-size, 10px) !important;
   line-height: 1.5;
-  border: 3px solid #26152f !important;
+  border: var(--ui-border-size, 3px) solid #26152f !important;
   border-radius: 0 !important;
-  box-shadow: 4px 4px 0 #26152f;
+  box-shadow: var(--ui-shadow-size, 4px) var(--ui-shadow-size, 4px) 0 #26152f;
   image-rendering: pixelated;
 }
 
@@ -47,13 +47,13 @@ canvas {
 
 #game-container > button:hover {
   filter: brightness(1.12);
-  transform: translate(-1px, -1px);
-  box-shadow: 5px 5px 0 #26152f;
+  transform: translate(var(--ui-negative-offset, -1px), var(--ui-negative-offset, -1px));
+  box-shadow: var(--ui-hover-shadow-size, 5px) var(--ui-hover-shadow-size, 5px) 0 #26152f;
 }
 
 #game-container > button:active {
-  transform: translate(3px, 3px);
-  box-shadow: 1px 1px 0 #26152f;
+  transform: translate(var(--ui-positive-offset, 3px), var(--ui-positive-offset, 3px));
+  box-shadow: var(--ui-border-size, 3px) var(--ui-border-size, 3px) 0 #26152f;
 }
 
 #game-container > input {
@@ -62,6 +62,6 @@ canvas {
 }
 
 #game-container > input:focus {
-  outline: 2px solid #f5d76e;
-  outline-offset: 2px;
+  outline: var(--ui-outline-size, 2px) solid #f5d76e;
+  outline-offset: var(--ui-outline-offset, 2px);
 }

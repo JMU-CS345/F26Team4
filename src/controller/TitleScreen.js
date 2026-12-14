@@ -6,7 +6,6 @@ let generateSeedDungeonButton;
 let fireButton;
 let iceButton;
 let mindButton;
-let inventoryOpen;
 let mageType;
 let mageSelectError = "";
 let startTime = 0;
@@ -20,16 +19,30 @@ let newButton;
 let loadButton;
 let ButCount = 0;
 let deathButton;
+let victoryButton;
 let runtimeErrorMessage = "";
 
 window.addEventListener("error", (event) => {
     runtimeErrorMessage = event.message || "Unknown JavaScript error";
 });
 
+function updateGameUiCssScale(uiScale) {
+    gameContainer.style.setProperty("--ui-font-size", `${10 * uiScale}px`);
+    gameContainer.style.setProperty("--ui-border-size", `${3 * uiScale}px`);
+    gameContainer.style.setProperty("--ui-shadow-size", `${4 * uiScale}px`);
+    gameContainer.style.setProperty("--ui-hover-shadow-size", `${5 * uiScale}px`);
+    gameContainer.style.setProperty("--ui-negative-offset", `${-uiScale}px`);
+    gameContainer.style.setProperty("--ui-positive-offset", `${3 * uiScale}px`);
+    gameContainer.style.setProperty("--ui-outline-size", `${2 * uiScale}px`);
+    gameContainer.style.setProperty("--ui-outline-offset", `${2 * uiScale}px`);
+}
+
 function setup() {
     gameContainer = document.getElementById("game-container");
     const gameSize = getGameSize();
     createCanvas(gameSize.width, gameSize.height).parent(gameContainer);
+    const uiScale = getUIScale();
+    updateGameUiCssScale(uiScale);
     // Dungeon sprites are pixel art. Keep 16px source tiles crisp when they
     // are drawn into the larger room and tunnel cells.
     noSmooth();
@@ -43,19 +56,19 @@ function setup() {
     seedInput = createInput("").parent(gameContainer);
     seedInput.attribute("readonly", "");
     seedInput.attribute("aria-label", "Dungeon seed. Select to copy.");
-    seedInput.position(60, 12);
-    seedInput.size(145, 24);
+    seedInput.position(60 * uiScale, 12 * uiScale);
+    seedInput.size(145 * uiScale, 24 * uiScale);
     seedInput.style("box-sizing", "border-box");
-    seedInput.style("font-size", "14px");
+    seedInput.style("font-size", `${14 * uiScale}px`);
     seedInput.style("color", "#ffffff");
     seedInput.style("background-color", "#111722");
     seedInput.style("border", "1px solid #718096");
     seedInput.mousePressed(() => seedInput.elt.select());
     seedInput.hide();
 
-    const menuButtonWidth = Math.min(180, width - 32);
+    const menuButtonWidth = Math.min(180 * uiScale, width - 32 * uiScale);
     startButton = createButton("START GAME").parent(gameContainer);
-    startButton.size(menuButtonWidth, 40);
+    startButton.size(menuButtonWidth, 40 * uiScale);
     startButton.position((width - menuButtonWidth) / 2, height * 0.58); //.58
     startButton.style("background-color", color(52, 235, 113));
     startButton.style("font-family", "Georgia")
@@ -63,7 +76,7 @@ function setup() {
     startButton.style('cursor', 'pointer');
 
     generateDungeonButton = createButton("GENERATE DUNGEON").parent(gameContainer);
-    generateDungeonButton.size(menuButtonWidth, 40);
+    generateDungeonButton.size(menuButtonWidth, 40 * uiScale);
     generateDungeonButton.position((width - menuButtonWidth) / 2, height * 0.68);
     generateDungeonButton.style("background-color", color(52, 180, 235));
     generateDungeonButton.style("cursor", "pointer");
@@ -72,53 +85,34 @@ function setup() {
     seedEntryInput.attribute("aria-label", "Enter a dungeon seed");
     seedEntryInput.attribute("placeholder", "Enter seed");
     seedEntryInput.position((width - menuButtonWidth) / 2, height * 0.76);
-    seedEntryInput.size(menuButtonWidth, 34);
+    seedEntryInput.size(menuButtonWidth, 34 * uiScale);
     seedEntryInput.style("box-sizing", "border-box");
     seedEntryInput.input(() => {
         mageSelectError = "";
     });
 
     generateSeedDungeonButton = createButton("GENERATE FROM SEED").parent(gameContainer);
-    generateSeedDungeonButton.size(menuButtonWidth, 40);
+    generateSeedDungeonButton.size(menuButtonWidth, 40 * uiScale);
     generateSeedDungeonButton.position((width - menuButtonWidth) / 2, height * 0.83);
     generateSeedDungeonButton.style("background-color", color(180, 130, 235));
     generateSeedDungeonButton.style("cursor", "pointer");
 
     fireButton = createButton("Fire Mage").parent(gameContainer);
-    const mageButtonWidth = Math.min(180, (width - 32) / 3);
+    const mageButtonWidth = Math.min(180 * uiScale, (width - 32 * uiScale) / 3);
     const mageButtonGap = (width - mageButtonWidth * 3) / 4;
-    fireButton.position(mageButtonGap, height / 2 + 75);
-    fireButton.size(mageButtonWidth, 44);
+    fireButton.position(mageButtonGap, height / 2 + 75 * uiScale);
+    fireButton.size(mageButtonWidth, 44 * uiScale);
     fireButton.style('background-color', '#db2626');
 
     iceButton = createButton("Ice Mage").parent(gameContainer);
-    iceButton.position(mageButtonGap * 2 + mageButtonWidth, height / 2 + 75);
-    iceButton.size(mageButtonWidth, 44);
+    iceButton.position(mageButtonGap * 2 + mageButtonWidth, height / 2 + 75 * uiScale);
+    iceButton.size(mageButtonWidth, 44 * uiScale);
     iceButton.style('background-color', '#58f8fd');
 
     mindButton = createButton("Mind Mage").parent(gameContainer);
-    mindButton.position(mageButtonGap * 3 + mageButtonWidth * 2, height / 2 + 75);
-    mindButton.size(mageButtonWidth, 44);
+    mindButton.position(mageButtonGap * 3 + mageButtonWidth * 2, height / 2 + 75 * uiScale);
+    mindButton.size(mageButtonWidth, 44 * uiScale);
     mindButton.style('background-color', '#af4c4c');
-
-    CreateOptionsButton()
-    // OptionsButton.mousePressed(() => {
-    //     gameState = "stats"
-
-    OptionsButton.mousePressed(() => {
-    if (gameState === "game") {
-        gameState = "stats";
-        save.hide();
-        inventoryOpen.hide();
-    } else if (gameState === "stats") {
-        gameState = "game";
-        save.show();
-        inventoryOpen.show();
-    }
-});
-
-
-
 
     fireButton.mousePressed(() => { selectMage(MageClass.FIREMAGE) });
     iceButton.mousePressed(() => { selectMage(MageClass.ICEMAGE) });
@@ -135,7 +129,7 @@ function setup() {
 
     newButton = createButton("NEW GAME").parent(gameContainer);
     newButton.size(width / 6, height / 10);
-    newButton.position(width / 2 - newButton.width / 2 - width / 5, height / 2 + 50);
+    newButton.position(width / 2 - newButton.width / 2 - width / 5, height / 2 + 50 * uiScale);
     newButton.style("background-color", color(52, 235, 113));
     newButton.style('cursor', 'pointer');
     newButton.hide();
@@ -155,7 +149,7 @@ function setup() {
 
     loadButton = createButton("LOAD GAME").parent(gameContainer);
     loadButton.size(width / 6, height / 10);
-    loadButton.position(width / 2 - loadButton.width / 2 + width / 5, height / 2 + 50);
+    loadButton.position(width / 2 - loadButton.width / 2 + width / 5, height / 2 + 50 * uiScale);
     loadButton.style("background-color", color(92, 176, 255));
     loadButton.style('cursor', 'pointer');
     loadButton.hide();
@@ -185,8 +179,8 @@ function setup() {
     seedEntryInput.hide();
 
     deathButton = createButton("Main Menu");
-    deathButton.position((width / 2) + 75, height * 0.55);
-    deathButton.size(150, 75);
+    deathButton.position((width / 2) + 75 * uiScale, height * 0.55);
+    deathButton.size(150 * uiScale, 75 * uiScale);
     deathButton.style("background-color", color(92, 176, 255));
     deathButton.style("font-family", '"Press Start 2P", monospace');
     deathButton.style("text-align", "center");
@@ -199,17 +193,20 @@ function setup() {
     });
     deathButton.hide();
 
+    victoryButton = createButton("Main Menu");
+    victoryButton.position(width / 2 - 90 * uiScale, height * 0.82);
+    victoryButton.size(180 * uiScale, 50 * uiScale);
+    victoryButton.style("background-color", color(255, 226, 130));
+    victoryButton.style("font-family", '"Press Start 2P", monospace');
+    victoryButton.style("text-align", "center");
+    victoryButton.style("cursor", "pointer");
+    victoryButton.mousePressed(() => {
+        victoryButton.hide();
+        returnToMainMenu();
+    });
+    victoryButton.hide();
 
-    inventoryOpen = createButton("INVENTORY");
-    inventoryOpen.size(width / 10, height / 20);
-    inventoryOpen.position(0, inventoryOpen.height * 2);
-    inventoryOpen.style("background-color", color(210, 247, 232));
-    inventoryOpen.style("font-family", '"Press Start 2P", monospace');
-    inventoryOpen.style("text-align", "center");
-    inventoryOpen.style('border-radius', '0');
-    inventoryOpen.style('cursor', 'pointer');
-    inventoryOpen.hide();
-    inventoryButton();
+    setupInventory();
 
 }
 
@@ -220,29 +217,81 @@ function layoutGameUI() {
         return;
     }
 
-    const menuButtonWidth = Math.min(180, width - 32);
-    startButton.size(menuButtonWidth, 40);
+    const uiScale = getUIScale();
+    updateGameUiCssScale(uiScale);
+    layoutSaveButtons();
+    seedInput.position(60 * uiScale, 12 * uiScale);
+    seedInput.size(145 * uiScale, 24 * uiScale);
+    const menuButtonWidth = Math.min(180 * uiScale, width - 32 * uiScale);
+    startButton.size(menuButtonWidth, 40 * uiScale);
     startButton.position((width - menuButtonWidth) / 2, height * 0.58);
-    generateDungeonButton.size(menuButtonWidth, 40);
+    generateDungeonButton.size(menuButtonWidth, 40 * uiScale);
     generateDungeonButton.position((width - menuButtonWidth) / 2, height * 0.68);
     seedEntryInput.position((width - menuButtonWidth) / 2, height * 0.76);
-    seedEntryInput.size(menuButtonWidth, 34);
-    generateSeedDungeonButton.size(menuButtonWidth, 40);
+    seedEntryInput.size(menuButtonWidth, 34 * uiScale);
+    generateSeedDungeonButton.size(menuButtonWidth, 40 * uiScale);
     generateSeedDungeonButton.position((width - menuButtonWidth) / 2, height * 0.83);
 
-    const mageButtonWidth = Math.min(180, (width - 32) / 3);
+    const mageButtonWidth = Math.min(180 * uiScale, (width - 32 * uiScale) / 3);
     const mageButtonGap = (width - mageButtonWidth * 3) / 4;
-    fireButton.position(mageButtonGap, height / 2 + 75);
-    fireButton.size(mageButtonWidth, 44);
-    iceButton.position(mageButtonGap * 2 + mageButtonWidth, height / 2 + 75);
-    iceButton.size(mageButtonWidth, 44);
-    mindButton.position(mageButtonGap * 3 + mageButtonWidth * 2, height / 2 + 75);
-    mindButton.size(mageButtonWidth, 44);
+    fireButton.position(mageButtonGap, height / 2 + 75 * uiScale);
+    fireButton.size(mageButtonWidth, 44 * uiScale);
+    iceButton.position(mageButtonGap * 2 + mageButtonWidth, height / 2 + 75 * uiScale);
+    iceButton.size(mageButtonWidth, 44 * uiScale);
+    mindButton.position(mageButtonGap * 3 + mageButtonWidth * 2, height / 2 + 75 * uiScale);
+    mindButton.size(mageButtonWidth, 44 * uiScale);
 
     newButton.size(width / 6, height / 10);
-    newButton.position(width / 2 - newButton.width / 2 - width / 5, height / 2 + 50);
+    newButton.position(width / 2 - newButton.width / 2 - width / 5, height / 2 + 50 * uiScale);
     loadButton.size(width / 6, height / 10);
-    loadButton.position(width / 2 - loadButton.width / 2 + width / 5, height / 2 + 50);
+    loadButton.position(width / 2 - loadButton.width / 2 + width / 5, height / 2 + 50 * uiScale);
+    deathButton.position((width / 2) + 75 * uiScale, height * 0.55);
+    deathButton.size(150 * uiScale, 75 * uiScale);
+    if (victoryButton) {
+        victoryButton.position(width / 2 - 90 * uiScale, height * 0.82);
+        victoryButton.size(180 * uiScale, 50 * uiScale);
+    }
+}
+
+function returnToMainMenu() {
+    gameState = "title";
+    mageSelectError = "";
+    combatActive = false;
+    playerTurn = false;
+    pendingCombatAction = null;
+    combatHistory = [];
+    enemyActionPending = false;
+    enemyTurnQueue = [];
+    activeCombatEnemy = null;
+    activeCombatEnemies = [];
+    enemyApproach = null;
+    enemyTurnPhase = "";
+    selectedCombatTarget = null;
+    playerDeathStartedAt = null;
+
+    startButton.show();
+    generateDungeonButton.hide();
+    seedInput.hide();
+    seedEntryInput.hide();
+    generateSeedDungeonButton.hide();
+    fireButton.hide();
+    iceButton.hide();
+    mindButton.hide();
+    newButton.hide();
+    loadButton.hide();
+    deathButton.hide();
+    if (victoryButton) victoryButton.hide();
+    victoryPending = false;
+    victoryStats = null;
+
+    if (saveMenuOpen) {
+        saveOne.hide();
+        saveTwo.hide();
+        saveThree.hide();
+        saveMenuOpen = false;
+    }
+    if (save) save.hide();
+    if (exitButton) exitButton.hide();
 }
 
 function draw() {
@@ -261,13 +310,16 @@ function draw() {
             drawMageSelect();
         } else if (gameState === "game") {
             drawDungeon();
-            if (player.health <= 0) {
+            if (victoryPending) {
+                triggerVictory();
+            } else if (player.health <= 0) {
                 secs = captureTime();
                 playerDeathStartedAt = millis();
                 gameState = "dying";
-            } else if (inventoryToggle) {
-                drawInventory();
             }
+        } else if (gameState === "victory") {
+            if (victoryButton) victoryButton.show();
+            drawVictoryScreen();
         } else if (gameState === "dying") {
             drawDungeon();
             if (
@@ -276,8 +328,6 @@ function draw() {
             ) {
                 gameState = "dead";
             }
-        } else if (gameState === "stats") {
-            drawOptionsMenu();
         } else if (gameState === "dead") {
             deathButton.show();
             drawDeathScreen();
@@ -290,10 +340,11 @@ function draw() {
 }
 
 function drawRuntimeError(message) {
+    const uiScale = getUIScale();
     background(25, 12, 20);
     noStroke();
     fill(255, 220, 220);
     textAlign(LEFT, TOP);
-    textSize(12);
-    text(`Game error:\n${message}`, 16, 16, width - 32, height - 32);
+    textSize(12 * uiScale);
+    text(`Game error:\n${message}`, 16 * uiScale, 16 * uiScale, width - 32 * uiScale, height - 32 * uiScale);
 }
